@@ -24,6 +24,7 @@ Football match predictor. Python trains the model and writes `site/data.json`; t
 - Never word an odds move as an accusation of match-fixing.
 - The app opens on the list of matches; one match is one page. Simple mode there shows the verdict, three reasons and the key numbers, nothing more.
 - Shirts are plain colours. Do not add club badges.
+- Light and dark follow the device until someone taps the switch. `site/theme.js` runs before the page draws, so keep it tiny. Check every screen in both.
 - Simple mode shows two accuracy numbers only: result right, exact score right. Keep it that way.
 
 ## Adding a sport (UFC is planned)

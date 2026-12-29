@@ -3,20 +3,25 @@
 <head>
 <meta charset="utf-8">
 <title>Footcast match predictor</title>
-<meta name="claude:search" content="Football match predictor for the Premier League, La Liga and Champions League. Opens on a list of coming matches with a pick for each. Tap one for the predicted score, the reasons, the bookmakers' favourite and a box to paste the line-ups into. Also answers questions such as how likely a player is to score, shows projected tables, and shows how often it's right. Simple and detailed modes. White pages with a football pitch at the top of each match. Also known as a soccer score prediction app.">
+<meta name="claude:search" content="Football match predictor for the Premier League, La Liga and Champions League. Opens on a list of coming matches with a pick for each. Tap one for the predicted score, the reasons, the bookmakers' favourite and a box to paste the line-ups into. Also answers questions such as how likely a player is to score, shows projected tables, and shows how often it's right. Simple and detailed modes, light and dark. A football pitch runs across the top. Also known as a soccer score prediction app.">
 <!--CSP--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><!--/CSP-->
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Who will win, and how likely is it? Premier League, La Liga and Champions League predictions in plain words.">
+<meta name="theme-color" content="#0a6b3b">
+<script src="theme.js"></script>
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="simple">
+<div class="top">
 <header><div class="wrap">
   <h1>Footcast</h1>
   <nav id="views" aria-label="Pages"></nav>
   <div class="seg" id="mode" role="group" aria-label="How much detail"></div>
+  <button type="button" id="theme"><svg viewBox="0 0 24 24" aria-hidden="true"><path class="moon" d="M20 14.500A8.500 8.500 0 0 1 9.500 4 8.500 8.500 0 1 0 20 14.500z"/><g class="sun"><circle cx="12" cy="12" r="4.500"/><path d="M12 1.500v3M12 19.500v3M1.500 12h3M19.500 12h3M4.600 4.600l2.100 2.100M17.300 17.300l2.100 2.100M19.400 4.600l-2.100 2.100M6.700 17.300l-2.100 2.100"/></g></svg></button>
 </div></header>
 <div class="wrap"><nav id="tabs" class="seg wide" aria-label="Competition"></nav></div>
+</div>
 
 <main id="v-match" class="wrap">
   <h2 id="listhead">Next matches</h2>
@@ -33,12 +38,11 @@
 </main>
 
 <main id="v-game" hidden>
-  <div class="wrap back"><button type="button" id="back" class="btn quiet">All matches</button></div>
   <section class="pitch">
     <svg viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <path class="mow" d="M0 0h150v420H0zM300 0h150v420H300zM600 0h150v420H600zM900 0h150v420H900z"/>
       <g fill="none" stroke-width="3"><path d="M600 0v420M0 60h150v300H0M1200 60h-150v300h150M150 160a70 70 0 0 1 0 100M1050 160a70 70 0 0 0 0 100"/><circle cx="600" cy="210" r="110"/></g>
     </svg>
+    <div class="wrap back"><button type="button" id="back">All matches</button></div>
     <div class="wrap" id="hero" aria-live="polite"></div>
   </section>
   <div class="wrap">

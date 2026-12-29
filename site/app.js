@@ -22,6 +22,18 @@
   const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
   const fold = s => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ø/gi, "o").replace(/ß/g, "ss").toLowerCase().replace(/[.'’]/g, " ").replace(/\s+/g, " ").trim();
 
+  const root = document.documentElement, night = matchMedia("(prefers-color-scheme: dark)");
+  const paint = () => {
+    const dark = root.dataset.theme ? root.dataset.theme === "dark" : night.matches;
+    $("theme").className = dark ? "dark" : "";
+    $("theme").setAttribute("aria-label", dark ? "Switch to light mode" : "Switch to dark mode");
+    document.querySelector("meta[name=theme-color]").content = getComputedStyle(document.querySelector(".top")).backgroundColor;
+    return dark;
+  };
+  $("theme").addEventListener("click", () => { root.dataset.theme = paint() ? "light" : "dark"; store.set("footcast-theme", root.dataset.theme); paint(); });
+  night.addEventListener("change", paint);
+  paint();
+
   let D;
   try {
     const r = await fetch("data.json");
@@ -490,7 +502,7 @@
   const mark = () => hash(HASH[S.comp] + (S.view === "match" ? "" : S.view === "game" ? `-game-${slug(S.home)}-v-${slug(S.away)}` : "-" + S.view));
   function setComp(c, asking) {
     S.comp = c; S.shown = 10; S.out.clear(); S.sheet.clear();
-    document.body.dataset.comp = HASH[c];
+    document.body.dataset.comp = HASH[c]; paint();
     const f = upcoming(c)[0];
     [S.home, S.away] = f ? [f.home, f.away] : D.clubs[c];
     if (!asking) { Object.assign(A, { comp: c, home: S.home, away: S.away, who: "match", what: "goals", n: 3, not: false }); $("q").value = ""; $("askhelp").textContent = ""; }
