@@ -47,7 +47,8 @@
   const HASH = { "en.1": "premier-league", "es.1": "la-liga", cl: "champions-league" };
   const VIEWS = { match: "Matches", ask: "Ask", table: "Table", proof: "Accuracy" };
   const at = (comp, c) => D.clubs[comp].indexOf(c);
-  const live = f => !f.kickoff.includes("T") || new Date(f.kickoff + ":00Z") > Date.now() - 2 * 36e5;
+  const since = f => (Date.now() - new Date(f.kickoff + ":00Z")) / 6e4; // minutes from kick-off
+  const live = f => !f.kickoff.includes("T") || since(f) < (f.now ? 240 : 120);
   const upcoming = c => D.fixtures.filter(f => (!c || f.comp === c) && live(f));
   const fixture = (c, h, a) => D.fixtures.find(f => f.comp === c && f.home === h && f.away === a);
   const base = (c, h, a) => { const f = fixture(c, h, a); return f ? f.p : D.pairs[c][at(c, h)][at(c, a)]; };
@@ -76,6 +77,42 @@
     }
     return changed;
   }
+  /* Live scores. While a match is on, the page asks ESPN's public feed for the score, and nothing else ever leaves this site.
+     Only numbers are read from it. If it stops answering, the page goes back to the prediction from before kick-off. */
+  const FEED = D.feed, whole = z => /^\d{1,2}$/.test(String(z)) ? +z : NaN;
+  function reading(e) {
+    const g = e.competitions[0], t = (e.status || g.status), k = t.type, by = s => g.competitors.find(c => c.homeAway === s), h = by("home"), a = by("away");
+    const score = [whole(h.score), whole(a.score)], clock = /^(\d{1,3})'?(?:\+(\d{1,2}))?/.exec(t.displayClock || "") || [], done = k.state === "post" && k.completed === true;
+    if (!(done || k.state === "in") || score.some(Number.isNaN)) return null;
+    const reds = [h, a].map(c => (g.details || []).filter(d => d.redCard === true && d.team && d.team.id === c.team.id).length);
+    return { home: FEED.clubs[c0(h)], away: FEED.clubs[c0(a)], now: { score, reds, done, half: k.name === "STATUS_HALFTIME", extra: +t.period > 2, minute: +(clock[1] || 0), added: +(clock[2] || 0) } };
+  }
+  const c0 = c => String(c.team.id);
+  async function getScores() {
+    const on = D.fixtures.filter(f => f.kickoff.includes("T") && since(f) > -1 && since(f) < 240 && !(f.now && f.now.done));
+    const asks = [...new Set(FEED ? on.map(f => `${FEED.leagues[f.comp]}/scoreboard?dates=${f.kickoff.slice(0, 10).replace(/-/g, "")}`) : [])];
+    let changed = false;
+    await Promise.all(asks.map(async q => {
+      let events;
+      try {
+        const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/" + q, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
+        if (!r.ok) return;
+        events = (await r.json()).events || [];
+      } catch { return; }
+      for (const e of events) {
+        let z = null;
+        try { z = reading(e); } catch { /* not a shape we know */ }
+        const f = z && on.find(m => q.startsWith(FEED.leagues[m.comp] + "/") && m.home === z.home && m.away === z.away);
+        if (!f) continue;
+        f.seen = Date.now();
+        if (JSON.stringify(z.now) !== JSON.stringify(f.now)) { f.now = z.now; changed = true; }
+      }
+    }));
+    for (const f of on) if (f.now && !f.now.done && Date.now() - f.seen > 3e5) { delete f.now; changed = true; }
+    return changed;
+  }
+  const playing = f => !!(f && f.now && !f.now.done && !f.now.extra);
+  const clock = n => n.extra ? "Extra time" : n.half ? "Half-time" : `Live, ${n.minute}${n.added ? "+" + n.added : ""} min`;
   const when = k => {
     const timed = k.includes("T"), d = timed ? new Date(k + ":00Z") : new Date(k + "T12:00:00"), o = { weekday: "short", day: "numeric", month: "short" };
     return d.toLocaleString([], timed ? { ...o, hour: "numeric", minute: "2-digit" } : o);
@@ -209,32 +246,42 @@
     return g;
   };
   const shot = f => `${f.score[0]}\u2009\u2013\u2009${f.score[1]}`;
+  const sayLive = (f, h, a) => f.draw >= Math.max(f.home, f.away) ? "Heading for a draw" : sayWin(f, h, a);
   const sayWin = (f, h, a) => Math.max(f.home, f.away) < 0.45 ? "Too close to call" : `${name(f.home >= f.away ? h : a)} to win`;
 
   /* ---------- one match ---------- */
   const sure = p => p >= 0.75 ? "Very likely" : p >= 0.6 ? "Likely" : p >= 0.45 ? "Favourites, but it could go either way" : "Slight edge only";
   function drawMatch() {
     if (!S.home) return;
-    const { comp, home, away } = S, x = chances(comp, home, away), M = Maths.matrix(x, D.rho), f = Maths.facts(M), H = name(home), W = name(away), d = S.mode === "detailed";
-    const top = Math.max(f.home, f.away), fx = fixture(comp, home, away), q = fx && fx.market, lead = f.home >= f.away ? home : away, other = lead === home ? away : home;
+    const { comp, home, away } = S, x = chances(comp, home, away), fx = fixture(comp, home, away), now = fx && fx.now, on = playing(fx), pre = Maths.facts(Maths.matrix(x, D.rho)), M = on ? Maths.live(x, D.rho, now, FEED.sums) : Maths.matrix(x, D.rho), f = on ? Maths.facts(M) : pre, H = name(home), W = name(away), d = S.mode === "detailed";
+    const top = Math.max(f.home, f.away), q = fx && fx.market, lead = pre.home >= pre.away ? home : away, other = lead === home ? away : home;
     const news = comp === "en.1" && (S.sheet.size || gone(home) + gone(away) > 0), official = fx && fx.eleven;
-    fill($("hero"), el("div", {}, (fx ? when(fx.kickoff) : "A what-if match") + (official ? ". Line-ups are in" : news ? ", with your line-ups" : "")),
+    $("hero").setAttribute("aria-live", now ? "off" : "polite");
+    const chance = z => `${H} ${pct(z[0])}, draw ${pct(z[1])}, ${W} ${pct(z[2])}`, ahead = f.home >= f.away ? home : away, reds = now ? [[H, now.reds[0]], [W, now.reds[1]]].filter(r => r[1]).map(r => `${r[0]} are down to ${11 - r[1]} players`) : [];
+    const right = now && now.done && (now.score[0] > now.score[1] ? pre.home : now.score[0] === now.score[1] ? pre.draw : pre.away) === Math.max(pre.home, pre.draw, pre.away);
+    if (now) fill($("hero"), el("div", {}, el("span", { class: now.done ? null : "onair" }, now.done ? "Full time" : clock(now))),
+      el("div", { class: "vs" }, el("div", {}, kit(home), el("h3", {}, H)), el("div", {}, el("div", { class: "big" }, shot(now)), el("small", {}, now.done ? "final score" : "score now")), el("div", {}, kit(away), el("h3", {}, W))),
+      on ? [el("div", { class: "big say" }, sayLive(f, home, away)), el("p", { class: "conf" }, f.draw >= top ? `${pct(f.draw)} chance it ends level` : `${name(ahead)} have a ${pct(top)} chance right now`),
+        split("wdl", f), el("div", { class: "key" }, el("span", {}, H), el("span", {}, "Draw"), el("span", {}, W)), reds.length ? el("p", { class: "conf bk" }, reds.join(". ")) : null]
+        : now.done ? el("div", { class: "big say" }, right ? "We called it" : "We got this one wrong") : el("p", { class: "conf" }, "Our chances cover the 90 minutes only."),
+      el("p", { class: "conf bk" }, `Before kick-off we said: ${chance([pre.home, pre.draw, pre.away])}`), q ? el("p", { class: "conf bk" }, `Bookmakers reckoned: ${chance(q)}`) : null);
+    else fill($("hero"), el("div", {}, (fx ? when(fx.kickoff) : "A what-if match") + (official ? ". Line-ups are in" : news ? ", with your line-ups" : "")),
       el("div", { class: "vs" }, el("div", {}, kit(home), el("h3", {}, H), d && el("small", {}, `${x[0].toFixed(2)} expected goals`)),
         el("div", {}, el("div", { class: "big" }, shot(f)), el("small", {}, `most likely score, ${pct(f.scoreP)}`)), el("div", {}, kit(away), el("h3", {}, W), d && el("small", {}, `${x[1].toFixed(2)} expected goals`))),
       el("div", { class: "big say" }, sayWin(f, home, away)), el("p", { class: "conf" }, top < 0.45 ? `${name(lead)} have a slight edge` : `${pct(top)} chance. ${sure(top)}`),
       split("wdl", f), el("div", { class: "key" }, el("span", {}, H), el("span", {}, "Draw"), el("span", {}, W)),
-      q ? el("p", { class: "conf bk" }, `Bookmakers reckoned: ${H} ${pct(q[0])}, draw ${pct(q[1])}, ${W} ${pct(q[2])}`) : null);
+      q ? el("p", { class: "conf bk" }, `Bookmakers reckoned: ${chance(q)}`) : null);
 
     const all = [[home, x[0], away], [away, x[1], home]].flatMap(([t, l, o]) => (P.players[t] || []).filter(p => !isOut(t, p)).map(p => [p[0], playerChance(p, "goals", 1, l, o) * p[2]])).sort((a, b) => b[1] - a[1]);
     const why = reasons(comp, home, away), side = lead === home ? "home" : "away", pros = why.filter(r => r.who === side).slice(0, d ? 6 : 3), cons = why.filter(r => r.who !== side).slice(0, d ? 6 : 2);
-    fill($("why"), el("h2", {}, `Why ${name(lead)}`), pros.length ? el("ul", { class: "why" }, pros.map(r => el("li", {}, r.text))) : el("p", { class: "note" }, "There's very little between these two."),
+    fill($("why"), el("h2", {}, now ? `Why we picked ${name(lead)}` : `Why ${name(lead)}`), pros.length ? el("ul", { class: "why" }, pros.map(r => el("li", {}, r.text))) : el("p", { class: "note" }, "There's very little between these two."),
       cons.length ? [el("h3", {}, `What could go wrong`), el("ul", { class: "why" }, cons.map(r => el("li", {}, r.text)))] : null);
     const met = D.results[comp].filter(r => (r[1] === at(comp, home) && r[2] === at(comp, away)) || (r[2] === at(comp, home) && r[1] === at(comp, away))).pop();
-    fill($("keys"), line("Likeliest scores", f.three.map(([p, i, j]) => `${i}\u2013${j} ${pct(p)}`).join(", ")), line(`${name(f.safe === "home" ? home : away)} win or draw`, pct(f.safeP)), line("3 or more goals", pct(f.o25)), line("Both teams score", pct(f.btts)),
-      all.length ? line("Most likely scorer", `${all[0][0]}, ${pct(all[0][1])}`) : null,
+    fill($("keys"), line(on ? "Likeliest final scores" : "Likeliest scores", f.three.map(([p, i, j]) => `${i}\u2013${j} ${pct(p)}`).join(", ")), line(`${name(f.safe === "home" ? home : away)} win or draw`, pct(f.safeP)), line("3 or more goals", pct(f.o25)), line("Both teams score", pct(f.btts)),
+      all.length && !now ? line("Most likely scorer", `${all[0][0]}, ${pct(all[0][1])}`) : null,
       met ? line("Last time they met", `${name(D.clubs[comp][met[1]])} ${met[3]}\u2013${met[4]} ${name(D.clubs[comp][met[2]])}`) : null);
     drawNews();
-    if (d) { drawMarket(fx, f); detail(comp, home, away, x, M, f, fx); }
+    if (d) { drawMarket(fx, pre); detail(comp, home, away, x, M, f, fx); }
   }
   function drawMarket(fx, f) {
     const box = $("marketview"), { comp, home, away } = S;
@@ -254,7 +301,7 @@
   function drawNews() {
     const { comp, home, away } = S, on = comp === "en.1";
     const fx = fixture(comp, home, away), sheet = fx && fx.eleven;
-    $("newsbox").hidden = !on || !!sheet;
+    $("newsbox").hidden = !on || !!sheet || !!(fx && fx.now);
     $("sheets").hidden = !sheet;
     if (sheet) {
       const was = fx.before;
@@ -300,7 +347,7 @@
     cmp.push([F[home][3], "Elo rating", F[away][3]], [q(home), "Last five, newest on the right", q(away)]);
     if (fx && fx.rest) cmp.push([fx.rest[0] >= 14 ? "14+" : fx.rest[0], "Days of rest", fx.rest[1] >= 14 ? "14+" : fx.rest[1]]);
     $("compare").replaceChildren(el("div", { class: "scroll" }, el("table", { class: "data" }, el("thead", {}, el("tr", {}, el("th", {}, H), el("th", { class: "mid" }, ""), el("th", {}, W))), el("tbody", {}, cmp.map(([a, l, b]) => el("tr", {}, el("td", {}, String(a)), el("td", { class: "mid" }, l), el("td", { class: "us" }, String(b))))))));
-    $("models").replaceChildren(el("h3", {}, "What each model says"), ...(fx ? [table(["Model", H, "Draw", W], [["Goals scored", ...fx.views[0].map(pct)], ["Chances created", ...fx.views[1].map(pct)], ["Direct result", ...fx.views[2].map(pct)], Object.assign(["Final answer", pct(f.home), pct(f.draw), pct(f.away)], { us: true })]),
+    $("models").replaceChildren(el("h3", {}, "What each model says"), ...(fx ? [table(["Model", H, "Draw", W], [["Goals scored", ...fx.views[0].map(pct)], ["Chances created", ...fx.views[1].map(pct)], ["Direct result", ...fx.views[2].map(pct)], Object.assign(["Final answer", pct(x[2]), pct(x[3]), pct(1 - x[2] - x[3])], { us: true })]),
       el("p", { class: "note" }, "The final answer also uses form, rest and faster-reacting versions of the first two.")] : [el("p", { class: "note" }, "The breakdown is there for matches on the fixture list.")]));
     const out = [home, away].flatMap(t => (P.out[t] || []).slice(0, 5).map(z => [z[0], name(t), z[1]]));
     $("missing").replaceChildren(el("h3", {}, "Injured or doubtful"), out.length ? table(["Player", "Club", "News"], out) : el("p", { class: "note" }, comp === "es.1" ? "Injury news covers Premier League clubs only." : "No injury news for these clubs."));
@@ -310,20 +357,20 @@
       : el("p", { class: "note" }, "No meetings in this competition since 2022. Past meetings are shown for interest. They add nothing once team strength is known, so the model leaves them out."));
     const rows = [[home, x[0], away], [away, x[1], home]].flatMap(([t, l, o]) => (P.players[t] || []).filter(p => !isOut(t, p)).slice(0, 11).map(p => ({ t, p, v: ["goals", "assists", "shots", "tackles", "yellow"].map((s, k) => p[1] === "GK" ? null : playerChance(p, s, [1, 1, 2, 2, 1][k], l, o) * p[2]) }))).filter(r => r.v[0] != null).sort((a, b) => b.v[0] - a.v[0]);
     $("playerbox").hidden = !rows.length;
-    $("playernote").textContent = "Chance of each happening in this match, allowing for how much each player has been playing. Premier League clubs only.";
+    $("playernote").textContent = (fx && fx.now ? "Worked out before kick-off. " : "") + "Chance of each happening in this match, allowing for how much each player has been playing. Premier League clubs only.";
     $("players").replaceChildren(el("thead", {}, el("tr", {}, ["Player", "Club", "Scores", "Assists", "2+ shots", "2+ tackles", "Booked"].map((h, k) => el("th", { scope: "col", class: k === 1 ? "o" : null }, h)))),
       el("tbody", {}, rows.map(r => el("tr", {}, el("td", {}, r.p[0]), el("td", { class: "o" }, name(r.t)), r.v.map(v => el("td", { class: "s", css: { "--p": Math.round(v * 60) + "%" } }, pct(v)))))));
   }
 
   /* ---------- the list of matches ---------- */
   function matchRow(f, onclick) {
-    const s = Maths.facts(Maths.matrix(f.p, D.rho)), top = Math.max(s.home, s.away), lead = s.home >= s.away, r = f.score, d = S.mode === "detailed", close = top < 0.45;
-    const won = r && ((r[0] > r[1] ? s.home : r[0] === r[1] ? s.draw : s.away) === Math.max(s.home, s.draw, s.away)), score = r || s.score, who = name(lead ? f.home : f.away);
+    const now = f.now, on = playing(f), s = Maths.facts(on ? Maths.live(f.p, D.rho, now, FEED.sums) : Maths.matrix(f.p, D.rho)), level = on && s.draw >= Math.max(s.home, s.away), top = level ? s.draw : Math.max(s.home, s.away), lead = s.home >= s.away, r = f.score || (now && now.done ? now.score : null), d = S.mode === "detailed", close = top < 0.45;
+    const won = r && ((r[0] > r[1] ? s.home : r[0] === r[1] ? s.draw : s.away) === Math.max(s.home, s.draw, s.away)), score = r || (now ? now.score : s.score), who = name(lead ? f.home : f.away);
     const team = (c, i, up) => el("span", { class: up ? "w" : null }, kit(c), name(c), el("i", {}, String(score[i])));
     return el(onclick ? "button" : "div", { class: "mt", ...(onclick ? { type: "button", onclick } : {}) },
-      el("span", { class: "tm" }, team(f.home, 0, r ? r[0] > r[1] : lead && !close), team(f.away, 1, r ? r[1] > r[0] : !lead && !close)),
-      r ? el("span", { class: "pk" }, el("b", { class: won ? "yes" : "no" }, won ? "Right" : "Wrong"), el("small", {}, `Picked ${who}`)) : el("span", { class: "pk" }, el("b", { class: close ? "dim" : null }, close ? "Close" : pct(top)), el("small", {}, close ? "either could win" : `${who} win`)),
-      d ? split("mini", s) : null, !r && f.kickoff.includes("T") ? el("span", { class: "at" }, new Date(f.kickoff + ":00Z").toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (f.eleven ? ". Line-ups in" : "")) : null, d || r ? el("span", { class: "when" }, r ? when(f.date) : `${pct(s.home)} home, ${pct(s.draw)} draw, ${pct(s.away)} away`) : null);
+      el("span", { class: "tm" }, team(f.home, 0, r ? r[0] > r[1] : lead && !close && !level), team(f.away, 1, r ? r[1] > r[0] : !lead && !close && !level)),
+      r ? el("span", { class: "pk" }, el("b", { class: won ? "yes" : "no" }, won ? "Right" : "Wrong"), el("small", {}, `Picked ${who}`)) : el("span", { class: "pk" }, el("b", { class: close ? "dim" : null }, close ? "Close" : pct(top)), el("small", {}, level ? "ends level" : close ? "either could win" : `${who} win`)),
+      d ? split("mini", s) : null, now ? el("span", { class: now.done ? "at" : "at on" }, now.done ? "Full time" : clock(now)) : !r && f.kickoff.includes("T") ? el("span", { class: "at" }, new Date(f.kickoff + ":00Z").toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (f.eleven ? ". Line-ups in" : "")) : null, d || (r && f.date) ? el("span", { class: "when" }, f.date ? when(f.date) : `${pct(s.home)} home, ${pct(s.draw)} draw, ${pct(s.away)} away`) : null);
   }
   const open = f => { S.home = f.home; S.away = f.away; S.out.clear(); S.sheet.clear(); $("paste").value = ""; $("sheetsay").textContent = ""; go("game"); };
   function drawFixtures() {
@@ -361,7 +408,7 @@
   }
   function drawAnswer() {
     const r = answer(), ten = Math.round(r.p * 10), d = S.mode === "detailed", range = RANGE[kind()][A.what];
-    fill($("answer"), el("h3", {}, r.q), el("div", { class: "big" }, pct(r.p)), el("p", { class: "word" }, words(r.p)),
+    fill($("answer"), el("h3", {}, r.q), el("div", { class: "big" }, pct(r.p)), el("p", { class: "word" }, words(r.p)), (fixture(A.comp, A.home, A.away) || {}).now ? el("p", { class: "note" }, "This was worked out before kick-off. Live chances are on the match page.") : null,
       el("div", { class: "dots", role: "img", "aria-label": `About ${ten} in 10` }, Array.from({ length: 10 }, (_, i) => el("i", { class: i < ten ? "on" : "" }))),
       r.start != null && Math.abs(r.start - r.p) >= 0.02 ? el("p", {}, `If he starts, it goes to ${pct(r.start)}.`) : null, el("ul", { class: "why" }, r.why.map(t => el("li", {}, t))),
       d && range ? el("div", {}, el("h3", {}, "Every number"), el("div", { class: "bars" }, Array.from({ length: range[1] - range[0] + 1 }, (_, i) => bar(`${range[0] + i} or more`, work(range[0] + i).p)))) : null);
@@ -560,6 +607,14 @@
     if (S.view === "game") drawMatch();
     if (S.view === "ask") drawAnswer();
   }, 120000);
+  const scores = async () => {
+    if (document.hidden || !(await getScores())) return;
+    drawFixtures();
+    if (S.view === "game") drawMatch();
+  };
+  setInterval(scores, 30000);
+  document.addEventListener("visibilitychange", scores);
+  scores();
   const ro = new ResizeObserver(drawCalib);
   ro.observe($("v-proof"));
 })();

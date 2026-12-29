@@ -32,12 +32,37 @@ def test_browser_counts_match_python():
     assert run("M.mix([90,45,0],45,x=>M.nbTail(2.1*x/90,2,15))") == pytest.approx(mix([90, 45, 0], lambda x: nb_tail(2.1 * x / 90, 2, 15)))
 
 
+@node
+def test_browser_live_chances_match_python():
+    from footcast import live
+    for x in ([1.2, 1.5, 0.3, 0.28], [2.451, 0.634, 0.75, 0.15]):
+        for score, minute, added, half, reds in (((0, 0), 0, 0, False, (0, 0)), ((1, 0), 45, 0, True, (0, 0)), ((1, 3), 63, 0, False, (1, 0)), ((2, 2), 90, 5, False, (0, 2))):
+            n = json.dumps(dict(score=score, minute=minute, added=added, half=half, reds=reds))
+            g, p = run(f"M.facts(M.live({x},-0.055,{n},{json.dumps(live.PARAMS)}))"), live.facts(live.live(x, -0.055, score, minute, added, half, reds))
+            assert all(g[k] == pytest.approx(p[k]) for k in p)
+
+
+def test_live_chances_make_sense():
+    from footcast.live import facts, live
+    x, at = [1.6, 1.1, 0.48, 0.26], lambda *a, **k: facts(live([1.6, 1.1, 0.48, 0.26], -0.055, *a, **k))
+    assert at((0, 0), 0)["home"] == pytest.approx(x[2]) and at((0, 0), 0)["draw"] == pytest.approx(x[3])  # carries on from the prediction
+    assert at((1, 0), 20)["home"] < at((1, 0), 60)["home"] < at((1, 0), 88)["home"] < at((1, 0), 90, 7)["home"] < 1
+    assert at((0, 0), 30, reds=(1, 0))["home"] < at((0, 0), 30)["home"] < at((0, 0), 30, reds=(0, 1))["home"]
+
+
+def test_nearly_every_club_is_known_to_the_live_feed():
+    d = json.loads((SITE / "data.json").read_text("utf-8"))
+    for k in ("en.1", "es.1"):
+        assert len(set(d["clubs"][k]) & set(d["feed"]["clubs"].values())) >= 17
+
+
 def test_site_cannot_run_injected_code():
     html = (SITE / "index.html").read_text("utf-8")
     for f in SITE.glob("*.js"):
         for bad in ("innerHTML", "outerHTML", "insertAdjacentHTML", "document.write", "eval(", "new Function"):
             assert bad not in f.read_text("utf-8")
     assert "default-src 'none'" in html and "unsafe" not in html
+    assert "connect-src 'self' https://site.api.espn.com;" in html  # the live scores, and nowhere else
     assert not re.search(r"<script(?![^>]*src=)", html) and not re.search(r"\son\w+=", html)
 
 

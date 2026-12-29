@@ -4,11 +4,12 @@ There is no server, database, login, cookie or API key, so there is very little 
 
 | Risk | What stops it |
 |---|---|
-| Bad data from a source running as code | The site only ever writes text, and its Content-Security-Policy blocks anything but its own files |
+| Bad data from a source running as code | The site only ever writes text, and its Content-Security-Policy blocks anything but its own files and the live scores |
 | A hijacked GitHub Action | Every action is pinned to an exact commit |
 | A workflow doing more than it should | No permissions by default; the build can only commit, the deploy can only publish |
 | Vulnerable or swapped packages | Every package, including the ones ours depend on, is locked to an exact version and fingerprint. Dependabot raises updates |
 | A bad package stealing the key that can commit | The key is handed only to the step that saves predictions, after everything else has run |
+| The live score feed, which the page reads from ESPN while a match is on | It is the only outside address the page may contact. No cookies or referrer are sent, only numbers are read, and nothing from it can run. ESPN can see a visitor's IP address, as with any site |
 | A strange reply from the line-up feed | Only names are read, they are shown as text, and a sheet we can't recognise is ignored |
 | A broken or tampered data file | Size limits, and tests must pass before anything is published |
 

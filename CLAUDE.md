@@ -23,6 +23,7 @@ Football match predictor. Python trains the model and writes `site/data.json`; t
 - Predictions are always Footcast's own. Betting odds are shown beside them and must never change them (the owner's choice, December 2026, knowing the bookmakers score better).
 - Never word an odds move as an accusation of match-fixing.
 - The app opens on the list of matches; one match is one page. Simple mode there shows the verdict, three reasons and the key numbers, nothing more.
+- Live chances (`footcast/live.py`, copied in `site/math.js`) never touch the ledger or the Accuracy page: those are for predictions made before kick-off. If the live feed fails, the page must fall back to the earlier prediction.
 - Shirts are plain colours. Do not add club badges.
 - Light and dark follow the device until someone taps the switch. `site/theme.js` runs before the page draws, so keep it tiny. Check every screen in both.
 - Simple mode shows two accuracy numbers only: result right, exact score right. Keep it that way.
@@ -32,7 +33,7 @@ Football match predictor. Python trains the model and writes `site/data.json`; t
 - Keep the same standards: walk-forward testing, a held-out exam, an honest Accuracy page, and a ledger of predictions made beforehand.
 
 ## Security
-- Site: textContent only, no inline scripts or styles, no third-party requests. Keep the Content-Security-Policy strict.
+- Site: textContent only, no inline scripts or styles, no third-party requests except the live scores from site.api.espn.com, sent without cookies or referrer and only while a match is on. Keep the Content-Security-Policy strict.
 - No secrets are needed anywhere. If one ever is, use GitHub Actions secrets, never the repo.
 - Pin actions to a commit hash and packages to an exact version.
 

@@ -6,10 +6,11 @@ const Maths = (() => {
   const poisTail = (n, l) => { let s = 0; for (let k = 0; k < n; k++) s += pois(k, l); return Math.max(0, 1 - s); };
 
   /* Chance of every scoreline. x = [home goals, away goals, home win chance, draw chance]. */
-  function matrix(x, rho) {
-    const [lh, la, ph, pd] = x, M = [], want = [ph, pd, 1 - ph - pd], got = [0, 0, 0];
+  const side = (i, j) => i > j ? 0 : i === j ? 1 : 2;
+  const totals = M => { const got = [0, 0, 0]; M.forEach((r, i) => r.forEach((p, j) => { got[side(i, j)] += p; })); return got; };
+  function raw(lh, la, rho) {
+    const M = [];
     const floor = Math.max(-0.9 / Math.max(lh, la, 1), lh * la > 1 ? -0.9 / (lh * la) : -0.9), r = Math.max(rho, floor);
-    const side = (i, j) => i > j ? 0 : i === j ? 1 : 2;
     for (let i = 0; i < N; i++) {
       M.push([]);
       for (let j = 0; j < N; j++) {
@@ -19,10 +20,29 @@ const Maths = (() => {
         if (i === 1 && j === 0) p *= 1 + la * r;
         if (i === 1 && j === 1) p *= 1 - r;
         M[i].push(p);
-        got[side(i, j)] += p;
       }
     }
+    return M;
+  }
+  function matrix(x, rho) {
+    const M = raw(x[0], x[1], rho), want = [x[2], x[3], 1 - x[2] - x[3]], got = totals(M);
     return M.map((row, i) => row.map((p, j) => p * want[side(i, j)] / got[side(i, j)]));
+  }
+  /* The same for a match in progress: the goals so far plus the goals still to come. Same as footcast/live.py.
+     n = { score: [2, 1], minute, added, half, reds: [0, 0] }, k = the measured settings from data.json. */
+  function left(n, k) {
+    if (n.half) return 1 - k.share;
+    const t = Math.min(Math.max(n.minute, 0), 90) / 90, a = 4 * k.share - 1, b = 4 - 8 * k.share, end = (a + b) * k.late / 90;
+    return (1 - a * t - b * t * t / 2) * (1 - end) + end * (t === 1 ? Math.exp(-n.added / k.late) : 1);
+  }
+  function live(x, rho, n, k) {
+    const r = left(n, k), [h, a] = n.score, red = n.reds.map(z => Math.min(z, 3)), push = g => g > 0 ? k.lead : g < 0 ? k.chase : 1;
+    const lh = x[0] * r * k.red ** red[0] * k.against ** red[1] * push(h - a), la = x[1] * r * k.red ** red[1] * k.against ** red[0] * push(a - h);
+    const base = totals(raw(x[0], x[1], rho)), w = [x[2], x[3], 1 - x[2] - x[3]].map((p, i) => Math.pow(p * (base[0] + base[1] + base[2]) / base[i], r));
+    const F = Array.from({ length: N + h }, () => Array(N + a).fill(0));
+    let all = 0;
+    raw(lh, la, rho).forEach((row, i) => row.forEach((p, j) => { all += F[i + h][j + a] = p * w[side(i + h, j + a)]; }));
+    return F.map(row => row.map(p => p / all));
   }
   const sum = (M, f) => { let s = 0; M.forEach((r, i) => r.forEach((p, j) => { if (f(i, j)) s += p; })); return s; };
   function facts(M) {
@@ -50,6 +70,6 @@ const Maths = (() => {
   }
   /* Average over a player's recent minutes, plus one imaginary part-match. */
   const mix = (mins, spare, f) => { const x = [...mins, spare]; return x.reduce((s, m) => s + f(m), 0) / x.length; };
-  return { matrix, facts, sum, nbTail, poisTail, mix };
+  return { matrix, live, facts, sum, nbTail, poisTail, mix };
 })();
 if (typeof module !== "undefined") module.exports = Maths;

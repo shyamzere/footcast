@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import lineups, odds, props
+from . import feed, lineups, live, odds, props
 from .data import OLB, TEAM_STATS, current_season, get, load, team_stats
 from .evaluate import calls, report, save
 from .learn import BASE, COMPS, EXTRA, RHO, VIEWS, Learner, build, history_rows, rates_row
@@ -285,6 +285,7 @@ def main():
         params=dict(player={k: v[1:] for k, v in props.PARAMS.items()}, team={k: v[2:] for k, v in props.TEAM_PARAMS.items()},
                     spare=props.SPARE_MINUTES, avg=round(float((en.lh.mean() + en.la.mean()) / 2), 3), order=list(props.COUNTS)),
         facts=club_facts(m, fits, H, clubs, now, today), form=form_list(m, clubs, now), results=results(m, clubs, now),
+        feed=dict(leagues=feed.LEAGUES, clubs=feed.clubs(clubs), sums=live.PARAMS),
         recent=[dict(date=str(r.date.date()), comp=r.comp, home=r.home, away=r.away, p=pack(r.lh, r.la, (r.ph, r.pd, r.pa)),
                      score=[int(r.hg), int(r.ag)]) for r in last.itertuples()],
         live=record([(v["p"], *v["score"]) for v in done]), matches=int(len(m)))

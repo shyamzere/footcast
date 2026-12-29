@@ -42,6 +42,10 @@ Tested on 2,244 matches from August 2024 to 27 December 2026, each predicted onl
 - The Premier League has become harder to call. The same method got 55% right on 2016-17 to 2023-24, though those seasons helped choose the settings.
 - For scale, published studies put bookmakers at about 52% to 55%.
 
+## Live matches
+
+While a match is on, the page asks ESPN's public score feed every 30 seconds and reworks the chances from the score, the time left and any red cards. The feed is undocumented: if it stops, the page shows the prediction from before kick-off.
+
 ## Betting odds
 
 `footcast/odds.py` reads average prices from football-data.co.uk. The odds are shown under each prediction to compare with. They never change it: every prediction is Footcast's own.

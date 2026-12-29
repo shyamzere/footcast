@@ -28,6 +28,14 @@ Each factor was added on top of the finished model and scored on matches it had 
 | Playing down red-card matches | 15,097 (all leagues) | +0.0004 (-0.0002 to +0.0011) | Not proven |
 | Separate tuning for each competition | 3,099 | about 0 | No help |
 
+## Live chances
+
+`python -m research.live` marks the in-play sums at half-time, the one moment inside a match where we know thousands of past scores. On 1,852 Premier League and La Liga matches since August 2024 they got 60.6% of results right, against 51.7% before kick-off (log loss 0.840 against 0.988).
+
+Plain goal counting was too sure of teams in front, in every season. Scaling a leading side's scoring to 0.85 and a trailing side's to 1.09, chosen on 2019-20 to 2023-24 only, took log loss from 0.848 to 0.840. Leads are still slightly overrated: 75% came true 69% of the time.
+
+Other minutes, added time and red cards are not tested on our data. The red card numbers (0.67 and 1.25) follow published studies.
+
 Not tested, for want of data: weather, travel.
 
 Betting odds were tested on 1,862 matches: bookmakers 53.1% right, Footcast 51.8%. The best mix was all bookmakers, so they are shown for comparison and left out of the prediction.

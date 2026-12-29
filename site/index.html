@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>Footcast match predictor</title>
-<meta name="claude:search" content="Football match predictor for the Premier League, La Liga and Champions League. Opens on a list of coming matches with a pick for each. Tap one for the predicted score, the reasons, the bookmakers' favourite and a box to paste the line-ups into. Also answers questions such as how likely a player is to score, shows projected tables, and shows how often it's right. Simple and detailed modes, light and dark. A football pitch runs across the top. Also known as a soccer score prediction app.">
-<!--CSP--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><!--/CSP-->
+<meta name="claude:search" content="Football match predictor for the Premier League, La Liga and Champions League. Opens on a list of coming matches with a pick for each. Tap one for the predicted score, the reasons, the bookmakers' favourite and a box to paste the line-ups into. Also answers questions such as how likely a player is to score, shows projected tables, and shows how often it's right. Chances update live during matches. Simple and detailed modes, light and dark. A football pitch runs across the top. Also known as a soccer score prediction app.">
+<!--CSP--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self' https://site.api.espn.com; base-uri 'none'; form-action 'none'"><!--/CSP-->
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="description" content="Who will win, and how likely is it? Premier League, La Liga and Champions League predictions in plain words.">
@@ -25,7 +25,7 @@
 
 <main id="v-match" class="wrap">
   <h2 id="listhead">Next matches</h2>
-  <p class="note">Our predicted score, and how likely that team is to win. Tap a match to see why.</p>
+  <p class="note">Our predicted score, and how likely that team is to win. Once a match kicks off, this shows the live score and chances. Tap a match to see why.</p>
   <div id="days"><p>Loading predictions</p></div>
   <button type="button" id="more" class="btn quiet">Show more matches</button>
   <details id="anytwo" class="fold"><summary>Compare any two teams</summary>
