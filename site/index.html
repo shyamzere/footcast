@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Footcast match predictor</title>
-<meta name="claude:search" content="Football match predictor for the Premier League, La Liga and Champions League. Pick a match to see who should win and why, or ask how likely something is, such as a player scoring or a number of tackles, corners or cards. Has a simple mode in plain words and a detailed mode with every number. Green pitch at the top. Also known as a soccer score prediction app.">
+<meta name="claude:search" content="Football match predictor for the Premier League, La Liga and Champions League. Pick a match to see who should win and why, or ask how likely something is, such as a player scoring or a number of tackles, corners or cards. Each competition has its own space, colours and accuracy record. Mark missing players to see the prediction change. Has a simple mode in plain words and a detailed mode with every number. Football pitch at the top. Also known as a soccer score prediction app.">
 <!--CSP--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><!--/CSP-->
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -16,6 +16,7 @@
   <nav id="views" aria-label="Pages"></nav>
   <div class="mode" id="mode" role="group" aria-label="How much detail"></div>
 </div></header>
+<div class="comps"><div class="wrap"><nav id="tabs" aria-label="Competition"></nav></div></div>
 
 <div id="v-match">
   <section class="pitch">
@@ -24,7 +25,6 @@
       <g fill="none" stroke-width="3"><path d="M600 0v520M0 100h150v320H0M0 190h55v140H0M1200 100h-150v320h150M1200 190h-55v140h55M150 210a70 70 0 0 1 0 100M1050 210a70 70 0 0 0 0 100"/><circle cx="600" cy="260" r="120"/></g>
     </svg>
     <div class="wrap">
-      <nav id="tabs" aria-label="Competition"></nav>
       <form id="pick" class="pick">
         <label><span>Home</span><select id="home"></select></label>
         <button type="button" id="swap">Swap</button>
@@ -34,6 +34,11 @@
     </div>
   </section>
   <section class="wrap sec" id="plain"></section>
+  <section class="band" id="newsbox"><div class="wrap sec">
+    <h2>Who's missing?</h2><p class="note" id="newsnote"></p>
+    <div id="newslist" class="two"></div>
+    <p class="newsbar"><button type="button" class="go" id="markout">Mark today's injuries</button> <button type="button" class="go plainbtn" id="clearout">Clear</button> <strong id="newsay" role="status"></strong></p>
+  </div></section>
   <section class="wrap sec two only-d">
     <div><h2>Every scoreline</h2><p class="note">How likely each full-time score is. The outlined one is the most likely of all.</p><div id="grid"></div></div>
     <div><h2>Goals</h2><div id="goals" class="bars"></div><div id="extras"></div></div>
@@ -71,20 +76,20 @@
 </div>
 
 <div id="v-table" hidden><section class="wrap sec">
-  <h2>Where the season is heading</h2><p class="note" id="tablenote"></p>
-  <nav id="tabs2" aria-label="League"></nav>
+  <h2 id="tablehead"></h2><p class="note" id="tablenote"></p>
   <div class="scroll"><table class="data" id="table"></table></div>
 </section></div>
 
 <div id="v-proof" hidden>
   <section class="wrap sec"><h2>How often is it right?</h2><div id="proof"></div></section>
   <section class="band only-d"><div class="wrap sec">
-    <div class="two"><div><h3>Results: what it said against what happened</h3><div id="calib"></div></div>
-    <div><h3>Questions: what it said against what happened</h3><div id="calib2"></div></div></div>
-    <div class="two gap"><div><h3>Compared with simpler methods</h3><div id="versus"></div><p class="note" id="market"></p></div>
+    <div class="two"><div><h3>Results in all competitions: said against happened</h3><div id="calib"></div></div>
+    <div><h3>Questions this season: said against happened</h3><div id="calib2"></div></div></div>
+    <div class="two gap"><div><h3>Compared with simpler methods, all competitions</h3><div id="versus"></div><p class="note" id="market"></p></div>
     <div><h3>By type of question, this season</h3><div id="kinds"></div></div></div>
   </div></section>
-  <section class="wrap sec"><h2>Latest results against what it said beforehand</h2><div id="recent" class="fixtures"></div></section>
+  <section class="wrap sec"><h2>What it looks at</h2><p class="note">A factor only counts if it makes predictions better on matches the model hasn't seen.</p><div id="factors" class="factors"></div></section>
+  <section class="band"><div class="wrap sec"><h2>Latest results against what it said beforehand</h2><div id="recent" class="fixtures"></div></div></section>
 </div>
 
 <footer class="wrap">

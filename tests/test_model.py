@@ -7,6 +7,7 @@ import pytest
 from footcast.data import current_season, parse_cl
 from footcast.export import ledger_update, not_started, simulate
 from footcast.evaluate import calls
+from footcast.lineups import tilt
 from footcast.model import Config, adjust, fit, matrix, summary
 from footcast.names import club
 from footcast.odds import parse
@@ -136,3 +137,10 @@ def test_bookmaker_odds_become_probabilities():
     assert len(o) == 1
     p = o[("en.1", 2025, "manchester united", "wolverhampton wanderers")]
     assert p.sum() == pytest.approx(1) and p[0] > 0.6
+
+
+def test_missing_players_tilt_the_right_way():
+    p = (0.5, 0.3, 0.2)
+    assert tilt(p, 0) == pytest.approx(p)
+    hurt = tilt(p, -0.3)  # the home side is missing more
+    assert hurt[0] < 0.5 and hurt[2] > 0.2 and hurt.sum() == pytest.approx(1)

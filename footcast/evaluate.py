@@ -51,7 +51,13 @@ def report(X, first=2024):
     res = {"seasons": sorted(int(s) for s in V.season.unique()), "from": str(V.date.min().date()), "to": str(V.date.max().date()),
            "footcast": score(P[WDL], y), "plain": score(probs(plain, RHO)[WDL], y), "elo": score(elo, y),
            "base": score(np.tile(base, (len(y), 1)), y)}
-    res["by_comp"] = {c: score(P[WDL][(V.comp == c)], y[(V.comp == c).to_numpy()]) for c in TARGET}
+    res["by_comp"] = {}
+    for c in TARGET:
+        k = (V.comp == c).to_numpy()
+        q, z = P[WDL].to_numpy()[k], y[k]
+        ok, said = calls(q, z)
+        sure = said >= 0.75
+        res["by_comp"][c] = score(q, z) | dict(home=float((z == 0).mean()), safe=float(ok.mean()), sure_n=int(sure.sum()), sure=float(ok[sure].mean()))
     # paired bootstrap: is the gain over the plain goals model real?
     pick = lambda Q: -np.log(np.asarray(Q[WDL])[np.arange(len(y)), y])
     d = pick(probs(plain, RHO)) - pick(P)

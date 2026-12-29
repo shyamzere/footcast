@@ -7,7 +7,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from . import odds, props
+from . import lineups, odds, props
 from .data import OLB, TEAM_STATS, current_season, get, load, team_stats
 from .evaluate import calls, report, save
 from .learn import BASE, COMPS, RHO, VIEWS, Learner, build, history_rows, rates_row, result_features
@@ -258,17 +258,18 @@ def main():
                         make=[round(float(TR[(c, k)]["make"].get(t, 1)), 3) for t in clubs[c]],
                         let=[round(float(TR[(c, k)]["let"].get(t, 1)), 3) for t in clubs[c]]) for k in TEAM_STATS} for c in ("en.1", "es.1")}
     en = V[V.comp == "en.1"]
+    news = dict(weight=lineups.WEIGHT, usual=lineups.USUAL_MISS, clubs=lineups.regulars(now, set(clubs["en.1"])))
 
     led = json.loads(LEDGER.read_text("utf-8")) if LEDGER.exists() else {}
     led = ledger_update(led, fixtures, m, clock, now)
     LEDGER.write_text(json.dumps(led, indent=0, sort_keys=True, ensure_ascii=False), "utf-8")
     done = [v for v in led.values() if "score" in v]
-    last = V[V.season == now].sort_values("date").tail(12)[::-1]
+    last = V[V.season == now].sort_values("date").groupby("comp").tail(8)[::-1]
     out = dict(
         updated=clock.strftime("%Y-%m-%dT%H:%MZ"), rho=RHO, season=f"{now}-{str(now + 1)[2:]}",
         data_to={c: str(m.date[(m.comp == c) & (m.season == now)].max().date()) for c in SHOW}, comps=SHOW,
         names={c: display(c) for c in sorted(set(sum(clubs.values(), [])))}, clubs=clubs, pairs=pairs, fixtures=fixtures,
-        tables=tables, evaluation=res, asked=asked, people=people, team=team,
+        tables=tables, evaluation=res, asked=asked, people=people, team=team, news=news,
         params=dict(player={k: v[1:] for k, v in props.PARAMS.items()}, team={k: v[2:] for k, v in props.TEAM_PARAMS.items()},
                     spare=props.SPARE_MINUTES, avg=round(float((en.lh.mean() + en.la.mean()) / 2), 3), order=list(props.COUNTS)),
         facts=club_facts(m, fits, H, clubs, now, today), form=form_list(m, clubs, now), results=results(m, clubs, now),

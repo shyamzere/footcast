@@ -16,6 +16,13 @@ Football match predictor. Python trains the model and writes `site/data.json`; t
 - Player files change shape between seasons (2026-27 leaves zeros blank and puts all tackles in `tackles_won`). Compare season averages before trusting a new column.
 - The question box in `site/app.js` must never answer a different question from the one asked. If it can't tell, say so.
 
+- Before adding a factor, test it the way `research/` does and add a row to the table there, even if it fails.
+- For line-ups use who started, never who played: substitutes leak the result.
+
+## Adding a sport (UFC is planned)
+- The match engine here is football only. Give a new sport its own package (`footcast/ufc/`) with its own data, model, evaluation and JSON file, and its own page that reuses `style.css`.
+- Keep the same standards: walk-forward testing, a held-out exam, an honest Accuracy page, and a ledger of predictions made beforehand.
+
 ## Security
 - Site: textContent only, no inline scripts or styles, no third-party requests. Keep the Content-Security-Policy strict.
 - No secrets are needed anywhere. If one ever is, use GitHub Actions secrets, never the repo.
@@ -23,5 +30,5 @@ Football match predictor. Python trains the model and writes `site/data.json`; t
 
 ## Next ideas, in order of likely payoff
 1. Read the bookmaker comparison after the first deploy. That number says how far there is to go.
-2. Line-ups and injuries in the match model.
+2. Confirmed line-ups fetched automatically an hour before kick-off.
 3. xG for La Liga and the Champions League.

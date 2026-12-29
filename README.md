@@ -5,6 +5,8 @@ Predicts Premier League, La Liga and Champions League matches, in plain words or
 - **Simple mode**: who should win, how sure it is, the safest call, and why
 - **Detailed mode**: every scoreline, goals, corners, cards, player chances, injuries, form and what each model thinks
 - **Ask**: "Will Haaland score 2 or more?", "Man United v Sunderland: 10 or more corners?"
+- **Who's missing**: mark players out and the prediction moves by a measured amount
+- **Three competitions**, each with its own fixtures, table and accuracy record
 - **Table**: the rest of the season played out 20,000 times
 
 ## How it works
@@ -12,8 +14,9 @@ Predicts Premier League, La Liga and Champions League matches, in plain words or
 1. **Data** (`footcast/data.py`): 40,000+ matches. The big five leagues go back to 2011 with shots, and Premier League matches have expected goals (xG) and full player stats.
 2. **Goals model** (`footcast/model.py`): a Dixon-Coles model gives every club an attack and defence strength, fitted four ways: on goals or on chance quality, with a long or short memory.
 3. **Learning layer** (`footcast/learn.py`): one model learns to predict goals from those four views plus Elo, form and rest. A second learns to predict the result directly. The final answer is the average.
-4. **Questions** (`footcast/props.py`): player and team counts, adjusted for opponent and minutes played.
-5. **Site** (`site/`): plain HTML, CSS and JavaScript reading one `data.json`. No server.
+4. **Team news** (`footcast/lineups.py`): missing regulars tilt the win chance. Every factor tested, including past meetings, is in `research/README.md`.
+5. **Questions** (`footcast/props.py`): player and team counts, adjusted for opponent and minutes played.
+6. **Site** (`site/`): plain HTML, CSS and JavaScript reading one `data.json`. No server.
 
 ## How good is it
 
@@ -27,6 +30,7 @@ Tested on 2,244 matches from August 2024 to 27 December 2026, each predicted onl
 | Always guess a home win | 44.9% | 1.066 |
 
 - **Safest call** (a team wins or draws): right 78% of the time, and 83% when it was at least 75% sure (1,268 matches).
+- By competition: Premier League 50% exact and 77% safest call, La Liga 54% and 79%, Champions League 59% and 75%.
 - **Player and team questions** rated 75% or higher came true 83% of the time this season (2,384 questions). Player settings were tuned on last season.
 - The lead over the goals model alone could still be luck (95% interval for the log loss gain: -0.002 to +0.007).
 - Not compared with bookmakers yet. `footcast/odds.py` does that with every update wherever football-data.co.uk can be reached.
@@ -58,7 +62,7 @@ git push -u origin main
 
 - This season's Champions League data only has matches involving English clubs.
 - Player questions cover Premier League clubs only. Corners, cards and fouls cover the Premier League and La Liga.
-- Injuries count in player chances but not in the win chance. The site says so when a key player is out.
+- Missing players change the win chance only when you mark them, and only in the Premier League. Injury news alone, a day early, didn't improve predictions.
 - Counts run a few points low this season, as shots and cards are up across the league. The Accuracy page shows by how much.
 - Total shots were left out: the numbers weren't good enough.
 - La Liga table ties use goal difference, not head-to-head.
