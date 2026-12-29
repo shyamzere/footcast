@@ -28,7 +28,9 @@ Each factor was added on top of the finished model and scored on matches it had 
 | Playing down red-card matches | 15,097 (all leagues) | +0.0004 (-0.0002 to +0.0011) | Not proven |
 | Separate tuning for each competition | 3,099 | about 0 | No help |
 
-Not tested, for want of data: weather, travel, past betting odds (built, waiting for the source).
+Not tested, for want of data: weather, travel.
+
+Betting odds were tested on 1,862 matches: bookmakers 53.1% right, Footcast 51.8%. The best mix was all bookmakers, so they are shown for comparison and left out of the prediction.
 
 From published work:
 - **Bookmakers** get about 52% to 55% of results right, and models rarely beat them. Models given the odds match the market but don't improve on it ([2026 study](https://doi.org/10.3390/computation14090195), [2022 study](https://arxiv.org/pdf/2211.15734)).

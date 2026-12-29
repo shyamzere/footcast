@@ -20,7 +20,7 @@ Football match predictor. Python trains the model and writes `site/data.json`; t
 - `footcast/teamsheets.py` must never guess: fewer than 7 recognised regulars on a side means no change. `p` in the ledger is the prediction without line-ups; `with_lineups` is the later one.
 - For line-ups use who started, never who played: substitutes leak the result.
 
-- The odds blend turns itself on only when it wins on seasons it was not tuned on. Do not force it.
+- Predictions are always Footcast's own. Betting odds are shown beside them and must never change them (the owner's choice, December 2026, knowing the bookmakers score better).
 - Never word an odds move as an accusation of match-fixing.
 - The app opens on the list of matches; one match is one page. Simple mode there shows the verdict, three reasons and the key numbers, nothing more.
 - Shirts are plain colours. Do not add club badges.
@@ -36,6 +36,6 @@ Football match predictor. Python trains the model and writes `site/data.json`; t
 - Pin actions to a commit hash and packages to an exact version.
 
 ## Next ideas, in order of likely payoff
-1. Read the bookmaker comparison after the first deploy. That number says how far there is to go.
+1. Close the gap to the bookmakers: 51.8% against 53.1% on the same 1,862 matches.
 2. Confirmed line-ups fetched automatically an hour before kick-off.
 3. xG for La Liga and the Champions League.

@@ -221,25 +221,18 @@ def main():
     lh, la, P = learner.predict(D)
     direct = learner.result(D)
     prices = odds.market(today)
-    # the market only changes our answer once the blend has beaten us on seasons it was not tuned on
-    book = res.get("bookmakers", {})
-    trial = book.get("tested")
-    weight = book["weight"] if trial and trial["blend"]["logloss"] < trial["footcast"]["logloss"] else 0.0
     log = json.loads(PRICES.read_text("utf-8")) if PRICES.exists() else {}
     rate, fixtures, kick = {}, [], {(r.comp, r.home, r.away): r.kickoff for r in f.itertuples()}
     for i, k in enumerate(keep):
-        q = prices.get(k)
-        own = [round(float(P[i][0]), 4), round(float(P[i][1]), 4)]
+        q = prices.get(k)  # shown beside our prediction, never mixed into it
         if q is not None:
-            if weight:
-                P[i] = odds.blend(P[i], q[0], weight)
             seen = log.setdefault("|".join(k), dict(date=q[1], first=[round(float(z), 4) for z in q[0]], source=q[2]))
             moved = max(float(z) - y for z, y in zip(q[0], seen["first"])) if seen["source"] == q[2] else 0.0
         rate[k] = level(lh[i], la[i], P[i])
         views = [[round(float(z), 3) for z in v] for v in (wdl(np.exp(D.gs_h[i]), np.exp(D.gs_a[i])), wdl(np.exp(D.qs_h[i]), np.exp(D.qs_a[i])), direct[i])]
         fixtures.append(dict(comp=k[0], home=k[1], away=k[2], kickoff=kick[k], p=pack(lh[i], la[i], P[i]), views=views,
                              rest=[int(D.rest_h[i]), int(D.rest_a[i])] if (pd.Timestamp(kick[k][:10]) - T).days <= 10 else None,
-                             **({"market": [round(float(z), 4) for z in q[0]], "source": q[2], "moved": round(moved, 3), "own": own} if q is not None else {})))
+                             **({"market": [round(float(z), 4) for z in q[0]], "source": q[2], "moved": round(moved, 3)} if q is not None else {})))
     PRICES.write_text(json.dumps({k: v for k, v in log.items() if v["date"] >= today.isoformat()}, indent=0, sort_keys=True, ensure_ascii=False), "utf-8")
 
     # every possible pairing, so the site can predict any match without a server
@@ -288,7 +281,7 @@ def main():
         updated=clock.strftime("%Y-%m-%dT%H:%MZ"), rho=RHO, season=f"{now}-{str(now + 1)[2:]}",
         data_to={c: str(m.date[(m.comp == c) & (m.season == now)].max().date()) for c in SHOW}, comps=SHOW,
         names={c: display(c) for c in sorted(set(sum(clubs.values(), [])))}, clubs=clubs, pairs=pairs, fixtures=fixtures,
-        tables=tables, evaluation=res, asked=asked, people=people, team=team, news=news, market_weight=round(weight, 3),
+        tables=tables, evaluation=res, asked=asked, people=people, team=team, news=news,
         params=dict(player={k: v[1:] for k, v in props.PARAMS.items()}, team={k: v[2:] for k, v in props.TEAM_PARAMS.items()},
                     spare=props.SPARE_MINUTES, avg=round(float((en.lh.mean() + en.la.mean()) / 2), 3), order=list(props.COUNTS)),
         facts=club_facts(m, fits, H, clubs, now, today), form=form_list(m, clubs, now), results=results(m, clubs, now),
