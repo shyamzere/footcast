@@ -17,6 +17,8 @@ Each factor was added on top of the finished model and scored on matches it had 
 | Nothing left to play for | 397 | -0.0085 (-0.0266 to +0.0091) | Not proven |
 | Winter, weekend, start or end of season | 10,751 | about 0 | No help |
 | Squad value | 860 (PL) | -0.0021 (-0.0045 to +0.0004) | No help |
+| Five models with history from 2006, against two from 2013 | 15,097 (all leagues) | +0.0013 (+0.0005 to +0.0021) | **Used** |
+| Rating every player by results with him on the pitch | 1,900 (PL) | +0.0008 (-0.0008 to +0.0023) | Not proven |
 | Pi-ratings | 3,525 | -0.0013 (-0.0024 to -0.0001) | Hurts |
 | Half-time scores | 15,097 (all leagues) | -0.0001 (-0.0004 to +0.0002) | No help |
 | Playing down red-card matches | 15,097 (all leagues) | +0.0004 (-0.0002 to +0.0011) | Not proven |

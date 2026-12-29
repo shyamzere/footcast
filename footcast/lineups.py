@@ -13,8 +13,9 @@ import pandas as pd
 from .data import OLB, get
 from .names import club
 
-WEIGHT = 0.65
+WEIGHT = 0.7
 USUAL_MISS = 0.15  # even a fully fit regular is left out this often
+TYPICAL = 0.27  # share of a side's usual value that does not start, in an average match
 GAMES = 8
 
 

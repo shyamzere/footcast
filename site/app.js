@@ -41,10 +41,11 @@
   const base = (c, h, a) => { const f = fixture(c, h, a); return f ? f.p : D.pairs[c][at(c, h)][at(c, a)]; };
   /* Team news: the share of each side's usual line-up that is out tilts the win chance. Same as footcast/lineups.py. */
   const gone = t => { const l = D.news.clubs[t] || [], all = l.reduce((x, p) => x + p[1], 0) || 1; return l.reduce((x, p) => x + (S.out.has(`${t}|${p[0]}`) ? p[1] : 0), 0) / all; };
+  const lost = t => S.sheet.has(t) ? gone(t) - D.news.typical : gone(t) * (1 - D.news.usual);
   const chances = (c, h, a) => {
     const x = base(c, h, a);
-    if (c !== "en.1" || !S.out.size) return x;
-    const w = D.news.weight * (1 - D.news.usual) * (gone(a) - gone(h)), ph = x[2] * Math.exp(w), pa = (1 - x[2] - x[3]) * Math.exp(-w), n = ph + x[3] + pa;
+    if (c !== "en.1" || !(S.out.size + S.sheet.size)) return x;
+    const w = D.news.weight * (lost(a) - lost(h)), ph = x[2] * Math.exp(w), pa = (1 - x[2] - x[3]) * Math.exp(-w), n = ph + x[3] + pa;
     return [x[0], x[1], ph / n, x[3] / n];
   };
   const isOut = (t, p) => S.out.has(`${t}|${p[0]}`);
@@ -52,7 +53,7 @@
     const timed = k.includes("T"), d = timed ? new Date(k + ":00Z") : new Date(k + "T12:00:00"), o = { weekday: "short", day: "numeric", month: "short" };
     return d.toLocaleString([], timed ? { ...o, hour: "numeric", minute: "2-digit" } : o);
   };
-  const S = { comp: "en.1", view: "match", home: "", away: "", shown: 10, out: new Set(), mode: store.get("footcast-mode") === "detailed" ? "detailed" : "simple" };
+  const S = { comp: "en.1", view: "match", home: "", away: "", shown: 10, out: new Set(), sheet: new Set(), mode: store.get("footcast-mode") === "detailed" ? "detailed" : "simple" };
 
   /* ---------- how likely is one particular thing ---------- */
   const P = D.people || { players: {}, out: {}, allow: {}, assists_per_goal: 0.75 };
@@ -146,7 +147,7 @@
       if (l.length === 5 && won >= 4) add(4 + won, w, `${name(t)} are in form, with ${won} wins from their last 5.`);
       if (l.length === 5 && lost >= 3) add(3 + lost, w === "home" ? "away" : "home", `${name(t)} have lost ${lost} of their last 5.`);
       const usual = (comp === "es.1" ? [] : D.news.clubs[t]) || [], all = usual.reduce((x, p) => x + p[1], 0), miss = usual.filter(p => p[2] >= 0.5 && p[1] > all * 0.04 && !S.out.has(`${t}|${p[0]}`));
-      if (miss.length) add(3, w === "home" ? "away" : "home", `${name(t)} could be without ${miss.slice(0, 2).map(z => z[0]).join(" and ")}. ${comp === "en.1" ? "Mark them out below to see the difference." : "That isn't counted in the win chance."}`);
+      if (miss.length) add(3, w === "home" ? "away" : "home", `${name(t)} could be without ${miss.slice(0, 2).map(z => z[0]).join(" and ")}. ${comp === "en.1" ? "Add the line-ups to see the difference." : "That isn't counted in the win chance."}`);
     }
     const f = fixture(comp, home, away);
     if (f && f.rest && Math.abs(f.rest[0] - f.rest[1]) >= 3) add(2, f.rest[0] > f.rest[1] ? "home" : "away", `${name(f.rest[0] > f.rest[1] ? home : away)} have had more rest: ${Math.max(...f.rest)} days against ${Math.min(...f.rest)}.`);
@@ -161,37 +162,52 @@
   const line = (l, r) => el("li", {}, el("span", {}, l), el("strong", {}, r));
   const table = (head, rows) => el("table", { class: "data" }, el("thead", {}, el("tr", {}, head.map(h => el("th", { scope: "col" }, h)))), el("tbody", {}, rows.map(r => el("tr", { class: r.us ? "us" : null }, r.map(c => el("td", {}, String(c)))))));
   const press = (box, items, now, fn, id) => box.replaceChildren(...Object.entries(items).map(([k, n]) => el("button", { type: "button", id: id + (HASH[k] || k), "aria-pressed": String(k === now), onclick: () => fn(k) }, n)));
+  /* a plain shirt in each club's main colours: body, sleeves */
+  const KITS = { arsenal: "d8161f,fff", "aston villa": "7a1c3c,9fc8ea", bournemouth: "c8102e,111", brentford: "d8161f,fff", "brighton hove albion": "0a57b8,fff", chelsea: "1a49a8,1a49a8", "coventry city": "6cb5e8,fff", "crystal palace": "1b458f,c4122e",
+    everton: "1c4fa3,fff", fulham: "fff,111", "hull city": "f5971d,111", "ipswich town": "2a55a5,fff", "leeds united": "fff,1d428a", liverpool: "c8102e,c8102e", "manchester city": "7ab8e6,7ab8e6", "manchester united": "d81e2c,d81e2c", "newcastle united": "111,fff",
+    "nottingham forest": "d3111b,fff", sunderland: "e1141e,fff", "tottenham hotspur": "fff,132257", "deportivo alaves": "1a55a5,fff", athletic: "d8161f,fff", "atletico madrid": "c8202f,fff", barcelona: "1f3f8f,a4123f", "celta vigo": "8cc3ea,fff",
+    "deportivo la coruna": "2a64b8,fff", elche: "fff,0a7a3d", "espanyol barcelona": "1a72c0,fff", getafe: "1c4fa3,1c4fa3", levante: "1b4a9c,a3123c", malaga: "4aa3dc,fff", osasuna: "c8202f,14264f", "real racing santander": "fff,0a7a3d", "rayo vallecano madrid": "fff,d8161f",
+    "real betis balompie": "0a8f4c,fff", "real madrid": "fff,e9e4f2", "real sociedad futbol": "1f5cb0,fff", sevilla: "fff,c8202f", valencia: "fff,111", villarreal: "f7dc1b,f7dc1b", "aek athen": "f2c500,111", atalanta: "1b5fae,111", "bayer leverkusen": "d8161f,111",
+    "bayern munchen": "d3112c,d3112c", "brugge kv": "1a6fc0,111", como: "2a55a5,2a55a5", "borussia dortmund": "f7dc1b,111", "eintracht frankfurt": "111,d8161f", fenerbahce: "f2d21b,14264f", galatasaray: "f0a51e,a3172f", "internazionale milano": "1b58b0,111",
+    juventus: "fff,111", lask: "111,fff", lens: "f2c500,d8161f", lille: "d3112c,14264f", "olympique marseille": "fff,2f9fd6", monaco: "d8161f,fff", napoli: "2a9ae0,fff", "paris saint germain": "14264f,d3112c", porto: "1a55a5,fff", "rb leipzig": "fff,d3112c",
+    roma: "8e1f2f,f0a51e", "slavia praha": "d8161f,fff", "sporting clube portugal": "0a7a4c,fff", viking: "14306b,fff" };
+  const kit = c => {
+    const NS = "http://www.w3.org/2000/svg", g = document.createElementNS(NS, "svg"), [body, arm] = (KITS[c] || "8a9790,8a9790").split(",").map(x => "#" + x);
+    g.setAttribute("viewBox", "0 0 32 32"); g.setAttribute("class", "kit"); g.setAttribute("aria-hidden", "true");
+    for (const [d, f] of [["M10 4 2 10l4 6 4-2.500zM22 4l8 6-4 6-4-2.500z", arm], ["M10 4q6 5 12 0v25H10z", body]]) {
+      const q = document.createElementNS(NS, "path");
+      q.setAttribute("d", d); q.setAttribute("fill", f); q.setAttribute("stroke", "#7d8a83"); q.setAttribute("stroke-width", "1"); q.setAttribute("stroke-linejoin", "round");
+      g.append(q);
+    }
+    return g;
+  };
   const shot = f => `${f.score[0]}\u2009\u2013\u2009${f.score[1]}`;
   const sayWin = (f, h, a) => Math.max(f.home, f.away) < 0.45 ? "Too close to call" : `${name(f.home >= f.away ? h : a)} to win`;
 
-  /* ---------- match page ---------- */
+  /* ---------- one match ---------- */
+  const sure = p => p >= 0.75 ? "Very likely" : p >= 0.6 ? "Likely" : p >= 0.45 ? "Favourites, but it could go either way" : "Slight edge only";
   function drawMatch() {
+    if (!S.home) return;
     const { comp, home, away } = S, x = chances(comp, home, away), M = Maths.matrix(x, D.rho), f = Maths.facts(M), H = name(home), W = name(away), d = S.mode === "detailed";
-    const top = Math.max(f.home, f.away), fx = fixture(comp, home, away);
-    $("match").replaceChildren(
-      el("p", { class: "conf" }, (fx ? when(fx.kickoff) : "Not on the fixture list, so this is a what-if") + (comp === "en.1" && gone(home) + gone(away) > 0 ? ". Changed for team news" : "")),
-      el("div", { class: "big say" }, sayWin(f, home, away)),
-      el("p", { class: "conf" }, top < 0.45 ? `${name(f.home >= f.away ? home : away)} have the slight edge at ${pct(top)}` : `${pct(top)} chance. ${top >= 0.75 ? "Very likely" : top >= 0.6 ? "Likely" : "Favourites, but far from certain"}`),
-      el("div", { class: "sides" }, el("div", {}, el("h3", {}, H), d && el("p", {}, `${x[0].toFixed(2)} expected goals`)),
-        el("div", {}, el("div", { class: "big" }, shot(f)), el("p", {}, "predicted score")), el("div", {}, el("h3", {}, W), d && el("p", {}, `${x[1].toFixed(2)} expected goals`))),
-      split("wdl", f), el("div", { class: "key" }, el("span", {}, `${H} win`), el("span", {}, "Draw"), el("span", {}, `${W} win`)));
+    const top = Math.max(f.home, f.away), fx = fixture(comp, home, away), lead = f.home >= f.away ? home : away, other = lead === home ? away : home;
+    const news = comp === "en.1" && (S.sheet.size || gone(home) + gone(away) > 0);
+    fill($("hero"), el("div", {}, (fx ? when(fx.kickoff) : "A what-if match") + (news ? ", with your line-ups" : "")),
+      el("div", { class: "vs" }, el("div", {}, kit(home), el("h3", {}, H), d && el("small", {}, `${x[0].toFixed(2)} expected goals`)),
+        el("div", {}, el("div", { class: "big" }, shot(f)), el("small", {}, "predicted score")), el("div", {}, kit(away), el("h3", {}, W), d && el("small", {}, `${x[1].toFixed(2)} expected goals`))),
+      el("div", { class: "big say" }, sayWin(f, home, away)), el("p", { class: "conf" }, top < 0.45 ? `${name(lead)} have a slight edge` : `${pct(top)} chance. ${sure(top)}`),
+      split("wdl", f), el("div", { class: "key" }, el("span", {}, H), el("span", {}, "Draw"), el("span", {}, W)));
 
-    const pm = D.results[comp].filter(r => (r[1] === at(comp, home) && r[2] === at(comp, away)) || (r[2] === at(comp, home) && r[1] === at(comp, away))).pop();
     const all = [[home, x[0], away], [away, x[1], home]].flatMap(([t, l, o]) => (P.players[t] || []).filter(p => !isOut(t, p)).map(p => [p[0], playerChance(p, "goals", 1, l, o) * p[2]])).sort((a, b) => b[1] - a[1]);
-    const why = reasons(comp, home, away), safe = name(f.safe === "home" ? home : away);
-    $("plain").replaceChildren(el("div", { class: "plain" },
-      el("div", {}, el("div", { class: "safe" }, el("p", {}, "Safest call"), el("h3", {}, `${safe} won't lose`), el("p", {}, `${pct(f.safeP)} chance they win or draw`)),
-        el("ul", { class: "lines-list" }, line("3 or more goals", `${pct(f.o25)} · ${f.o25 >= 0.55 ? "likely" : f.o25 <= 0.45 ? "less likely" : "about even"}`), line("Both teams score", `${pct(f.btts)} · ${f.btts >= 0.55 ? "likely" : f.btts <= 0.45 ? "less likely" : "about even"}`),
-          all.length ? line("Most likely to score", `${all[0][0]}, ${pct(all[0][1])}`) : null, all.length > 1 ? line("Next most likely", `${all[1][0]}, ${pct(all[1][1])}`) : null,
-          pm ? line("Last time they met", `${name(D.clubs[comp][pm[1]])} ${pm[3]}\u2013${pm[4]} ${name(D.clubs[comp][pm[2]])}`) : null),
-        el("button", { type: "button", class: "go", onclick: () => { Object.assign(A, { comp, home, away, who: "match", what: "goals", n: 3, not: false }); go("ask"); } }, "Ask about this match")),
-      el("div", {}, ...[[true, f.home >= f.away ? H : W], [false, f.home >= f.away ? W : H]].flatMap(([lead, who]) => {
-        const l = why.filter(r => (r.who === (f.home >= f.away ? "home" : "away")) === lead).slice(0, d ? 6 : 3);
-        return l.length ? [el("h2", {}, `Why ${who}${lead ? "" : " could do it"}`), el("ul", { class: "why" }, l.map(r => el("li", {}, r.text)))] : [];
-      }))));
-    drawMarket(fx, f);
+    const why = reasons(comp, home, away), side = lead === home ? "home" : "away", pros = why.filter(r => r.who === side).slice(0, d ? 6 : 3), cons = why.filter(r => r.who !== side).slice(0, d ? 6 : 2);
+    fill($("why"), el("h2", {}, `Why ${name(lead)}`), pros.length ? el("ul", { class: "why" }, pros.map(r => el("li", {}, r.text))) : el("p", { class: "note" }, "There's very little between these two."),
+      cons.length ? [el("h3", {}, `What could go wrong`), el("ul", { class: "why" }, cons.map(r => el("li", {}, r.text)))] : null);
+    const met = D.results[comp].filter(r => (r[1] === at(comp, home) && r[2] === at(comp, away)) || (r[2] === at(comp, home) && r[1] === at(comp, away))).pop(), q = fx && fx.market;
+    fill($("keys"), line(`${name(f.safe === "home" ? home : away)} win or draw`, pct(f.safeP)), line("3 or more goals", pct(f.o25)), line("Both teams score", pct(f.btts)),
+      all.length ? line("Most likely scorer", `${all[0][0]}, ${pct(all[0][1])}`) : null,
+      q ? line("Bookmakers' favourite", `${name(q[0] >= q[2] ? home : away)}, ${pct(Math.max(q[0], q[2]))}`) : null,
+      met ? line("Last time they met", `${name(D.clubs[comp][met[1]])} ${met[3]}\u2013${met[4]} ${name(D.clubs[comp][met[2]])}`) : null);
     drawNews();
-    if (d) detail(comp, home, away, x, M, f, fx);
+    if (d) { drawMarket(fx, f); detail(comp, home, away, x, M, f, fx); }
   }
   function drawMarket(fx, f) {
     const box = $("marketview"), { comp, home, away } = S;
@@ -208,27 +224,32 @@
       fx.moved >= 0.06 ? el("p", { class: "note" }, `The odds have moved by ${pct(fx.moved)} since they were first seen. Big moves are nearly always injuries or line-ups. Very rarely they are something worse, so treat this match with extra care.`) : null,
       el("p", { class: "note" }, `Odds from ${fx.source}, turned into chances with the bookmaker's cut taken out. ${D.market_weight ? `They count for ${pct(D.market_weight)} of the Footcast answer.` : "They don't change the Footcast answer yet."}`));
   }
-  function drawSure() {
-    const soon = upcoming(S.comp).filter(f => (new Date(f.kickoff.slice(0, 10)) - Date.now()) / 864e5 < (S.comp === "cl" ? 40 : 10)).map(f => [Math.max(f.p[2], 1 - f.p[2] - f.p[3]), f]).filter(z => z[0] >= 0.6).sort((a, b) => b[0] - a[0]).slice(0, 4);
-    $("surebox").hidden = !soon.length;
-    const t = D.evaluation.by_comp[S.comp].tiers.find(z => z.over === 0.6);
-    $("surenote").textContent = `When it gave a team 60% or more, that team won ${pct(t.hit)} of the time (${t.n} ${D.comps[S.comp]} matches).`;
-    $("sure").replaceChildren(...soon.map(([, f]) => fxRow(f, null, () => { S.home = f.home; S.away = f.away; drawPick(); scrollTo({ top: 0, behavior: "smooth" }); })));
-  }
   function drawNews() {
     const { comp, home, away } = S, on = comp === "en.1";
     $("newsbox").hidden = !on;
     if (!on) return;
-    $("newsnote").textContent = "Tap anyone who won't start and the prediction changes. Best done about an hour before kick-off, when line-ups come out: in testing that made predictions better, but guessing from injury news a day early didn't.";
     const flip = k => { S.out.has(k) ? S.out.delete(k) : S.out.add(k); drawMatch(); };
-    $("newslist").replaceChildren(...[home, away].map(t => el("div", {}, el("h3", {}, name(t)), el("div", { class: "chips" }, (D.news.clubs[t] || []).slice(0, S.mode === "detailed" ? 16 : 11).map((p, i) => {
-      const k = `${t}|${p[0]}`;
-      return el("button", { type: "button", id: `out-${t === home ? "h" : "a"}-${i}`, "aria-pressed": String(S.out.has(k)), onclick: () => { flip(k); $(`out-${t === home ? "h" : "a"}-${i}`).focus(); } }, p[0], p[2] > 0 ? el("small", {}, p[2] >= 1 ? " injured" : " doubtful") : null);
+    $("newslist").replaceChildren(...[home, away].map(t => el("div", {}, el("h3", {}, name(t)), el("div", { class: "chips" }, (D.news.clubs[t] || []).slice(0, S.mode === "detailed" ? 18 : 12).map((p, i) => {
+      const k = `${t}|${p[0]}`, id = `out-${t === home ? "h" : "a"}-${i}`;
+      return el("button", { type: "button", id, "aria-pressed": String(S.out.has(k)), onclick: () => { flip(k); $(id).focus(); } }, p[0], p[2] > 0 ? el("small", {}, p[2] >= 1 ? " injured" : " doubtful") : null);
     })))));
-    const b = base(comp, home, away), x = chances(comp, home, away), was = [b[2], 1 - b[2] - b[3]], is = [x[2], 1 - x[2] - x[3]], hit = [home, away].some(t => gone(t) > 0);
-    $("newsay").textContent = hit ? `${name(home)} ${pct(was[0])} \u2192 ${pct(is[0])}, ${name(away)} ${pct(was[1])} \u2192 ${pct(is[1])}` : "";
+    const b = base(comp, home, away), x = chances(comp, home, away), hit = [home, away].some(t => gone(t) > 0 || S.sheet.has(t));
+    $("newsay").textContent = hit ? `${name(home)} ${pct(b[2])} \u2192 ${pct(x[2])}, ${name(away)} ${pct(1 - b[2] - b[3])} \u2192 ${pct(1 - x[2] - x[3])}` : "";
   }
-
+  /* Read a pasted team sheet: any regular whose surname isn't in it is marked as not starting. */
+  function readSheet(text) {
+    const q = " " + fold(text).replace(/[^a-z\- ]/g, " ").replace(/-/g, " ").replace(/\s+/g, " ") + " ", said = [];
+    S.out.clear(); S.sheet.clear();
+    for (const t of [S.home, S.away]) {
+      const full = Object.fromEntries((P.players[t] || []).map(p => [p[0], fold(p[p.length - 1])]));
+      const inIt = p => { const short = fold(p[0]).replace(/-/g, " ").split(" ").filter(w => w.length > 2), f = (full[p[0]] || "").replace(/-/g, " ").split(" ").slice(1).filter(w => w.length > 4); return (short.length && short.every(w => q.includes(` ${w} `))) || (short.length ? q.includes(` ${short[short.length - 1]} `) : false) || (!short.length && f.some(w => q.includes(` ${w} `))); };
+      const l = D.news.clubs[t] || [], found = l.filter(inIt).length;
+      if (found >= 7) { S.sheet.add(t); l.filter(p => !inIt(p)).forEach(p => S.out.add(`${t}|${p[0]}`)); said.push(`${name(t)}: found ${found} starters.`); }
+      else said.push(`${name(t)}: only found ${found} names, so nothing has changed. Check the spelling or tap players below.`);
+    }
+    drawMatch();
+    $("sheetsay").textContent = said.join(" ");
+  }
   function detail(comp, home, away, x, M, f, fx) {
     const H = name(home), W = name(away), nums = [0, 1, 2, 3, 4, 5];
     $("grid").replaceChildren(el("table", {}, el("caption", {}, `${H} down the side, ${W} along the top`),
@@ -258,23 +279,29 @@
       el("tbody", {}, rows.map(r => el("tr", {}, el("td", {}, r.p[0]), el("td", { class: "o" }, name(r.t)), r.v.map(v => el("td", { class: "s", css: { "--p": Math.round(v * 60) + "%" } }, pct(v)))))));
   }
 
-  function fxRow(f, result, onclick) {
-    const won = f.score ? (o => (f.score[0] > f.score[1] ? o.home : f.score[0] === f.score[1] ? o.draw : o.away) === Math.max(o.home, o.draw, o.away))(Maths.facts(Maths.matrix(f.p, D.rho))) : null;
-    const s = Maths.facts(Maths.matrix(f.p, D.rho)), d = S.mode === "detailed", top = Math.max(s.home, s.away);
-    const said = d ? `${pct(s.home)} / ${pct(s.draw)} / ${pct(s.away)}` : `${sayWin(s, f.home, f.away)}, ${pct(top)}`;
-    return el(onclick ? "button" : "div", { class: "fx", ...(onclick ? { type: "button", onclick } : {}) },
-      el("span", { class: "t" }, el("span", {}, `${name(f.home)} v ${name(f.away)}`), el("em", {}, result || `${s.score[0]}\u2013${s.score[1]}`)), split("mini", s),
-      el("span", { class: "m" }, el("span", {}, result ? el("strong", { class: won ? "yes" : "no" }, won ? "Right" : "Wrong") : null, result ? ` Picked ${name(s.home >= s.away ? f.home : f.away)}${d ? ` (${said})` : `, ${pct(top)}`}` : said), el("span", {}, when(f.kickoff || f.date))));
+  /* ---------- the list of matches ---------- */
+  function matchRow(f, onclick) {
+    const s = Maths.facts(Maths.matrix(f.p, D.rho)), top = Math.max(s.home, s.away), lead = s.home >= s.away, r = f.score, d = S.mode === "detailed", close = top < 0.45;
+    const won = r && ((r[0] > r[1] ? s.home : r[0] === r[1] ? s.draw : s.away) === Math.max(s.home, s.draw, s.away)), score = r || s.score, who = name(lead ? f.home : f.away);
+    const team = (c, i, up) => el("span", { class: up ? "w" : null }, kit(c), name(c), el("i", {}, String(score[i])));
+    return el(onclick ? "button" : "div", { class: "mt", ...(onclick ? { type: "button", onclick } : {}) },
+      el("span", { class: "tm" }, team(f.home, 0, r ? r[0] > r[1] : lead && !close), team(f.away, 1, r ? r[1] > r[0] : !lead && !close)),
+      r ? el("span", { class: "pk" }, el("b", { class: won ? "yes" : "no" }, won ? "Right" : "Wrong"), el("small", {}, `Picked ${who}`)) : el("span", { class: "pk" }, el("b", { class: close ? "dim" : null }, close ? "Close" : pct(top)), el("small", {}, close ? "either could win" : `${who} win`)),
+      d ? split("mini", s) : null, !r && f.kickoff.includes("T") ? el("span", { class: "at" }, new Date(f.kickoff + ":00Z").toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })) : null, d || r ? el("span", { class: "when" }, r ? when(f.date) : `${pct(s.home)} home, ${pct(s.draw)} draw, ${pct(s.away)} away`) : null);
   }
+  const open = f => { S.home = f.home; S.away = f.away; S.out.clear(); S.sheet.clear(); $("paste").value = ""; $("sheetsay").textContent = ""; go("game"); };
   function drawFixtures() {
-    const list = upcoming(S.comp);
-    $("fixnote").textContent = "Tap a match to see the full prediction. " + (S.comp === "cl" ? "The free data lists only matches with an English club, so use the menus at the top for any others." : S.comp === "es.1" ? "Dates further out can move." : "Times are in your time zone.");
-    $("fixtures").replaceChildren(...(list.length ? list.slice(0, S.shown).map(f => fxRow(f, null, () => { S.home = f.home; S.away = f.away; drawPick(); scrollTo({ top: 0, behavior: "smooth" }); })) : [el("p", {}, "No upcoming matches in the data right now.")]));
+    const list = upcoming(S.comp), days = new Map();
+    for (const f of list.slice(0, S.shown)) {
+      const t = f.kickoff.includes("T") ? new Date(f.kickoff + ":00Z") : new Date(f.kickoff + "T12:00:00");
+      const k = t.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
+      days.set(k, [...(days.get(k) || []), f]);
+    }
+    $("days").replaceChildren(...(list.length ? [...days].flatMap(([k, l]) => [el("h3", { class: "day" }, k), el("div", { class: "list" }, l.map(f => matchRow(f, () => open(f))))]) : [el("p", {}, "No coming matches in the data right now.")]));
     $("more").hidden = S.shown >= list.length;
   }
   function drawPick() {
     for (const s of ["home", "away"]) { $(s).replaceChildren(...D.clubs[S.comp].map(c => el("option", { value: c }, name(c)))); $(s).value = S[s]; }
-    drawMatch();
   }
 
   /* ---------- ask page ---------- */
@@ -357,7 +384,7 @@
     $("q").value = text;
     const e = parse(text);
     $("askhelp").textContent = e;
-    if (!e) { if (A.comp !== S.comp) setComp(A.comp, true); drawBuilder(); $("answer").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+    if (!e) { if (A.comp !== S.comp) setComp(A.comp, true); drawBuilder(); $("answer").scrollIntoView({ block: "nearest" }); }
   }
   function drawIdeas() {
     const f = upcoming(S.comp).slice(0, 8), l = [], top = t => (P.players[t] || [])[0], v = z => `${name(z.home)} v ${name(z.away)}`;
@@ -387,7 +414,7 @@
     $("tablenote").textContent = "We played out the rest of the season 20,000 times. This is how often each thing happened.";
     const tint = (p, k) => el("td", { class: p < 0.005 ? "z" : k, css: { "--p": Math.round(p * 55) + "%" } }, p === 0 ? "\u2013" : pct(p));
     const head = ["Team", ...(d ? ["Played", "Goal diff."] : []), "Points now", "Points at the end", "Win the league", "Top four", "Go down"];
-    $("table").replaceChildren(el("thead", {}, el("tr", {}, head.map(h => el("th", { scope: "col" }, h)))), el("tbody", {}, D.tables[c].map(r => el("tr", {}, el("td", {}, name(r.team)),
+    $("table").replaceChildren(el("thead", {}, el("tr", {}, head.map(h => el("th", { scope: "col" }, h)))), el("tbody", {}, D.tables[c].map(r => el("tr", {}, el("td", {}, kit(r.team), name(r.team)),
       d ? [el("td", {}, String(r.played)), el("td", {}, (r.gd > 0 ? "+" : "") + r.gd)] : null, el("td", {}, String(r.pts)), el("td", {}, String(Math.round(r.proj))), tint(r.title, "s"), tint(r.top, "s"), tint(r.down, "d")))));
   }
   function drawProof() {
@@ -397,6 +424,7 @@
     const rw = (title, p, text) => el("div", { class: "rw" }, el("h3", {}, title), el("div", { class: "rwbar", role: "img", "aria-label": `Right ${pct(p)}, wrong ${pct(1 - p)}` },
       el("span", { css: { flex: `${p} 1 0` } }, `Right ${pct(p)}`), el("span", { css: { flex: `${1 - p} 1 0` } }, `Wrong ${100 - Math.round(p * 100)}%`)), el("p", { class: "note" }, text));
     fill($("proof"), rw("The result: win, draw or loss", c.hit, `It gets ${ten(c.hit)} in every 10 ${L} matches right. For comparison, studies put bookmakers at about 52% to 55%.`),
+      S.comp === "en.1" && e.lineups ? el("p", { class: "note" }, `Adding the line-ups just before kick-off lifted it from ${(e.lineups.without / e.lineups.n * 100).toFixed(0)}% to ${(e.lineups.with / e.lineups.n * 100).toFixed(0)}% on the ${e.lineups.n} matches where we have them.`) : null,
       rw("The exact score", c.score_top1, "Like calling 2\u20131 and it finishes 2\u20131. Very hard for anyone."),
       more ? [el("p", { class: "lead" }, `Tested on ${c.n.toLocaleString()} ${L} matches since August ${e.seasons[0]}, each predicted using only what was known before that week. Always guessing a home win gets ${pct(c.home)}.`),
         el("h3", {}, "The surer it is, the more often it's right"), el("div", { class: "bars" }, c.tiers.map(z => bar(`Gave a team ${pct(z.over)}+ (${z.n})`, z.hit))),
@@ -418,7 +446,7 @@
     const label = k => k.startsWith("team_") ? "Match " + COUNT[k.slice(5)] : PSTAT[k][1][0].toUpperCase() + PSTAT[k][1].slice(1);
     $("kinds").replaceChildren(table(["Question", "Said", "Happened"], Object.entries(q.by).map(([k, v]) => [label(k), (v.said * 100).toFixed(1) + "%", (v.happened * 100).toFixed(1) + "%"])));
     $("stamp").textContent = `Updated ${new Date(D.updated).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Learned from ${D.matches.toLocaleString()} matches. Results up to: ${Object.entries(D.data_to).map(([k, v]) => `${D.comps[k]} ${when(v)}`).join(", ")}.`;
-    $("recent").replaceChildren(...D.recent.filter(r => r.comp === S.comp).map(r => fxRow(r, `${r.score[0]}\u2013${r.score[1]}`)));
+    $("recent").replaceChildren(...D.recent.filter(r => r.comp === S.comp).map(r => matchRow(r)));
   }
   function drawCalib() {
     for (const [id, data] of [["calib", D.evaluation.calibration], ["calib2", D.asked.calibration]]) {
@@ -434,24 +462,25 @@
   }
 
   /* ---------- moving around ---------- */
-  function drawTabs() { press($("tabs"), D.comps, S.comp, c => setComp(c), "tab-"); }
+  const slug = c => c.replace(/[^a-z0-9]+/g, "-");
+  const hash = h => { try { history.replaceState(null, "", "#" + h); } catch { /* not allowed in some embeds */ } };
+  const mark = () => hash(HASH[S.comp] + (S.view === "match" ? "" : S.view === "game" ? `-game-${slug(S.home)}-v-${slug(S.away)}` : "-" + S.view));
   function setComp(c, asking) {
-    S.comp = c; S.shown = 10; S.out.clear();
+    S.comp = c; S.shown = 10; S.out.clear(); S.sheet.clear();
     document.body.dataset.comp = HASH[c];
     const f = upcoming(c)[0];
     [S.home, S.away] = f ? [f.home, f.away] : D.clubs[c];
     if (!asking) { Object.assign(A, { comp: c, home: S.home, away: S.away, who: "match", what: "goals", n: 3, not: false }); $("q").value = ""; $("askhelp").textContent = ""; }
-    mark();
-    drawTabs(); drawPick(); drawFixtures(); drawSure(); drawTable(); drawProof(); drawIdeas();
-    if (S.view === "ask" && !asking) drawBuilder();
+    if (S.view === "game" && !asking) S.view = "match";
+    press($("tabs"), D.comps, c, k => { setComp(k); go(S.view); }, "tab-");
+    drawPick(); drawFixtures(); drawTable(); drawProof(); drawIdeas();
   }
-  const mark = () => hash(HASH[S.comp] + (S.view === "match" ? "" : "-" + S.view));
-  const hash = h => { try { history.replaceState(null, "", "#" + h); } catch { /* not allowed in some embeds */ } };
   function go(v) {
     S.view = v;
-    for (const k of Object.keys(VIEWS)) $("v-" + k).hidden = k !== v;
-    press($("views"), VIEWS, v, go, "view-");
+    for (const k of [...Object.keys(VIEWS), "game"]) $("v-" + k).hidden = k !== v;
+    press($("views"), VIEWS, v === "game" ? "match" : v, go, "view-");
     mark();
+    if (v === "game") drawMatch();
     if (v === "ask") drawBuilder();
     if (v === "proof") drawCalib();
     scrollTo(0, 0);
@@ -460,14 +489,16 @@
     S.mode = m; store.set("footcast-mode", m);
     document.body.className = m;
     press($("mode"), { simple: "Simple", detailed: "Detailed" }, m, setMode, "mode-");
-    if (S.home) { drawMatch(); drawFixtures(); drawSure(); drawTable(); drawProof(); drawCalib(); if (A.comp) drawAnswer(); }
+    if (S.home) { drawMatch(); drawFixtures(); drawTable(); drawProof(); drawCalib(); if (A.comp) drawAnswer(); }
   }
-  $("pick").addEventListener("submit", e => e.preventDefault());
-  $("home").addEventListener("change", e => { if (e.target.value === S.away) S.away = S.home; S.home = e.target.value; drawPick(); });
-  $("away").addEventListener("change", e => { if (e.target.value === S.home) S.home = S.away; S.away = e.target.value; drawPick(); });
-  $("swap").addEventListener("click", () => { [S.home, S.away] = [S.away, S.home]; drawPick(); });
-  $("markout").addEventListener("click", () => { for (const t of [S.home, S.away]) for (const p of D.news.clubs[t] || []) if (p[2] >= 0.5) S.out.add(`${t}|${p[0]}`); drawMatch(); });
-  $("clearout").addEventListener("click", () => { S.out.clear(); drawMatch(); });
+  $("pick").addEventListener("submit", e => { e.preventDefault(); open({ home: $("home").value, away: $("away").value }); });
+  $("home").addEventListener("change", e => { if (e.target.value === $("away").value) $("away").value = S.home; S.home = e.target.value; });
+  $("away").addEventListener("change", e => { if (e.target.value === $("home").value) $("home").value = S.away; S.away = e.target.value; });
+  $("back").addEventListener("click", () => go("match"));
+  $("askthis").addEventListener("click", () => { Object.assign(A, { comp: S.comp, home: S.home, away: S.away, who: "match", what: "goals", n: 3, not: false }); go("ask"); $("build").open = true; });
+  $("sheet").addEventListener("submit", e => { e.preventDefault(); if ($("paste").value.trim()) readSheet($("paste").value); });
+  $("markout").addEventListener("click", () => { S.sheet.clear(); for (const t of [S.home, S.away]) for (const p of D.news.clubs[t] || []) if (p[2] >= 0.5) S.out.add(`${t}|${p[0]}`); drawMatch(); });
+  $("clearout").addEventListener("click", () => { S.out.clear(); S.sheet.clear(); $("sheetsay").textContent = ""; drawMatch(); });
   $("more").addEventListener("click", () => { S.shown += 20; drawFixtures(); });
   $("askform").addEventListener("submit", e => { e.preventDefault(); if ($("q").value.trim()) ask($("q").value); });
   $("builder").addEventListener("submit", e => e.preventDefault());
@@ -475,18 +506,18 @@
   $("a-who").addEventListener("change", e => { A.not = false; A.who = e.target.value; A.what = kind() === "t" ? "win" : "goals"; A.n = kind() === "m" ? 3 : 1; drawBuilder(); });
   $("a-what").addEventListener("change", e => { A.not = false; A.what = e.target.value; const r = RANGE[kind()][A.what]; A.n = r ? Math.floor(r[0] + (r[1] - r[0]) * (kind() === "p" ? 0.2 : 0.4)) : 1; drawBuilder(); });
   $("a-n").addEventListener("change", e => { A.not = false; A.n = +e.target.value; drawAnswer(); });
-  const where = () => {
-    const h = location.hash.slice(1), c = Object.keys(HASH).find(k => h.startsWith(HASH[k])), v = Object.keys(VIEWS).find(k => h.endsWith("-" + k) || h === k);
-    return [c || "en.1", v || "match"];
-  };
-  const route = () => { const [c, v] = where(); S.view = v; if (c !== S.comp) setComp(c); go(v); };
-  addEventListener("hashchange", route);
 
+  function route() {
+    const h = location.hash.slice(1), c = Object.keys(HASH).find(k => h.startsWith(HASH[k])) || "en.1", rest = h.slice(HASH[c].length + 1);
+    S.view = "match";
+    if (c !== S.comp || !S.home) setComp(c);
+    const g = rest.match(/^game-(.+)-v-(.+)$/), pickClub = x => D.clubs[c].find(k => slug(k) === x);
+    if (g && pickClub(g[1]) && pickClub(g[2]) && g[1] !== g[2]) return open({ home: pickClub(g[1]), away: pickClub(g[2]) });
+    go(VIEWS[rest] ? rest : VIEWS[h] ? h : "match");
+  }
+  addEventListener("hashchange", route);
   setMode(S.mode);
-  const [c0, v0] = where();
-  S.view = v0;
-  setComp(c0);
-  go(v0);
+  route();
   const ro = new ResizeObserver(drawCalib);
   ro.observe($("v-proof"));
 })();

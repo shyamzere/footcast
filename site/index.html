@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>Footcast match predictor</title>
-<meta name="claude:search" content="Football match predictor for the Premier League, La Liga and Champions League. Pick a match to see who should win and why, or ask how likely something is, such as a player scoring or a number of tackles, corners or cards. Each competition has its own space, colours and accuracy record. Mark missing players to see the prediction change. Has a simple mode in plain words and a detailed mode with every number. Football pitch at the top. Also known as a soccer score prediction app.">
+<meta name="claude:search" content="Football match predictor for the Premier League, La Liga and Champions League. Opens on a list of coming matches with a pick for each. Tap one for the predicted score, the reasons, the bookmakers' favourite and a box to paste the line-ups into. Also answers questions such as how likely a player is to score, shows projected tables, and shows how often it's right. Simple and detailed modes. White pages with a football pitch at the top of each match. Also known as a soccer score prediction app.">
 <!--CSP--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><!--/CSP-->
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -11,88 +11,92 @@
 <link rel="stylesheet" href="style.css">
 </head>
 <body class="simple">
-<header class="bar"><div class="wrap">
+<header><div class="wrap">
   <h1>Footcast</h1>
   <nav id="views" aria-label="Pages"></nav>
-  <div class="mode" id="mode" role="group" aria-label="How much detail"></div>
+  <div class="seg" id="mode" role="group" aria-label="How much detail"></div>
 </div></header>
-<div class="comps"><div class="wrap"><nav id="tabs" aria-label="Competition"></nav></div></div>
+<div class="wrap"><nav id="tabs" class="seg wide" aria-label="Competition"></nav></div>
 
-<div id="v-match">
+<main id="v-match" class="wrap">
+  <h2 id="listhead">Next matches</h2>
+  <p class="note">Our predicted score, and how likely that team is to win. Tap a match to see why.</p>
+  <div id="days"><p>Loading predictions</p></div>
+  <button type="button" id="more" class="btn quiet">Show more matches</button>
+  <details id="anytwo" class="fold"><summary>Compare any two teams</summary>
+    <form id="pick" class="pick">
+      <label><span>Home</span><select id="home"></select></label>
+      <label><span>Away</span><select id="away"></select></label>
+      <button class="btn">See prediction</button>
+    </form>
+  </details>
+</main>
+
+<main id="v-game" hidden>
+  <div class="wrap back"><button type="button" id="back" class="btn quiet">All matches</button></div>
   <section class="pitch">
-    <svg class="lines" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-      <g class="stripes"><path d="M0 0h150v520H0zM300 0h150v520H300zM600 0h150v520H600zM900 0h150v520H900z"/></g>
-      <g fill="none" stroke-width="3"><path d="M600 0v520M0 100h150v320H0M0 190h55v140H0M1200 100h-150v320h150M1200 190h-55v140h55M150 210a70 70 0 0 1 0 100M1050 210a70 70 0 0 0 0 100"/><circle cx="600" cy="260" r="120"/></g>
+    <svg viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <path class="mow" d="M0 0h150v420H0zM300 0h150v420H300zM600 0h150v420H600zM900 0h150v420H900z"/>
+      <g fill="none" stroke-width="3"><path d="M600 0v420M0 60h150v300H0M1200 60h-150v300h150M150 160a70 70 0 0 1 0 100M1050 160a70 70 0 0 0 0 100"/><circle cx="600" cy="210" r="110"/></g>
     </svg>
-    <div class="wrap">
-      <form id="pick" class="pick">
-        <label><span>Home</span><select id="home"></select></label>
-        <button type="button" id="swap">Swap</button>
-        <label><span>Away</span><select id="away"></select></label>
-      </form>
-      <div id="match" class="match" aria-live="polite"><p>Loading predictions</p></div>
-    </div>
+    <div class="wrap" id="hero" aria-live="polite"></div>
   </section>
-  <section class="wrap sec" id="plain"></section>
-  <section class="wrap sec" id="marketbox"><h2>What the betting market says</h2><div id="marketview"></div></section>
-  <section class="band" id="newsbox"><div class="wrap sec">
-    <h2>Who's missing?</h2><p class="note" id="newsnote"></p>
-    <div id="newslist" class="two"></div>
-    <p class="newsbar"><button type="button" class="go" id="markout">Mark today's injuries</button> <button type="button" class="go plainbtn" id="clearout">Clear</button> <strong id="newsay" role="status"></strong></p>
-  </div></section>
-  <section class="wrap sec two only-d">
-    <div><h2>Every scoreline</h2><p class="note">How likely each full-time score is. The outlined one is the most likely of all.</p><div id="grid"></div></div>
-    <div><h2>Goals</h2><div id="goals" class="bars"></div><div id="extras"></div></div>
-  </section>
-  <section class="band only-d"><div class="wrap sec">
-    <h2>What the numbers are based on</h2><div id="compare"></div>
-    <div class="two gap"><div id="models"></div><div id="missing"></div></div>
-    <div class="two gap"><div id="form"></div><div id="h2h"></div></div>
-  </div></section>
-  <section class="wrap sec only-d" id="playerbox"><h2>Players</h2><p class="note" id="playernote"></p><div class="scroll"><table class="data" id="players"></table></div></section>
-  <section class="band"><div class="wrap sec">
-    <div id="surebox"><h2>Surest picks coming up</h2><p class="note" id="surenote"></p><div id="sure" class="fixtures"></div></div>
-    <h2 class="gap">Next matches</h2><p class="note" id="fixnote"></p>
-    <div id="fixtures" class="fixtures"></div>
-    <button type="button" id="more" class="go">Show more</button>
-  </div></section>
-</div>
+  <div class="wrap">
+    <section class="cols"><div id="why"></div><div><h2>Key numbers</h2><ul id="keys" class="rows"></ul></div></section>
+    <details id="newsbox" class="fold"><summary>Add the line-ups <small id="newsay"></small></summary>
+      <p class="note">Line-ups come out about an hour before kick-off. Adding them makes predictions better.</p>
+      <form id="sheet"><label for="paste">Paste the two starting line-ups, in any format</label><textarea id="paste" rows="4" maxlength="3000"></textarea><button class="btn">Use these line-ups</button></form>
+      <p id="sheetsay" role="status"></p>
+      <p class="note">Or tap anyone who isn't starting.</p>
+      <div id="newslist" class="cols"></div>
+      <p class="acts"><button type="button" class="btn quiet" id="markout">Mark today's injuries</button><button type="button" class="btn quiet" id="clearout">Clear</button></p>
+    </details>
+    <section class="only-d"><h2>What the betting market says</h2><div id="marketview"></div></section>
+    <section class="cols only-d">
+      <div><h2>Every scoreline</h2><p class="note">How likely each full-time score is. The outlined one is the most likely of all.</p><div id="grid"></div></div>
+      <div><h2>Goals</h2><div id="goals" class="bars"></div><div id="extras"></div></div>
+    </section>
+    <section class="only-d"><h2>How they compare</h2><div id="compare"></div></section>
+    <section class="cols only-d"><div id="models"></div><div id="missing"></div></section>
+    <section class="cols only-d"><div id="form"></div><div id="h2h"></div></section>
+    <section class="only-d" id="playerbox"><h2>Players</h2><p class="note" id="playernote"></p><div class="scroll"><table class="data" id="players"></table></div></section>
+    <p><button type="button" id="askthis" class="btn">Ask about this match</button></p>
+  </div>
+</main>
 
-<div id="v-ask" hidden>
-  <section class="pitch short"><div class="wrap">
-    <h2>How likely is it?</h2>
-    <p class="sub">Type a question, or build one below.</p>
-    <form id="askform" class="askform"><label for="q" class="hide">Your question</label><input id="q" type="text" maxlength="140" autocomplete="off" placeholder="Will Haaland score 2 or more?"><button class="go2">Ask</button></form>
-    <p id="askhelp" class="sub" role="status"></p>
-  </div></section>
-  <section class="wrap sec ask">
+<main id="v-ask" class="wrap" hidden>
+  <h2>How likely is it?</h2>
+  <form id="askform" class="askform"><label for="q" class="hide">Your question</label><input id="q" type="text" maxlength="140" autocomplete="off" placeholder="Will Haaland score 2 or more?"><button class="btn">Ask</button></form>
+  <p id="askhelp" role="status"></p>
+  <div id="answer" class="answer" aria-live="polite"></div>
+  <h3>Try one of these</h3>
+  <div id="ideas" class="ideas"></div>
+  <details class="fold" id="build"><summary>Build a question instead</summary>
     <form id="builder" class="builder">
       <label><span>Match</span><select id="a-match"></select></label>
       <label><span>About</span><select id="a-who"></select></label>
       <label><span>What</span><select id="a-what"></select></label>
       <label id="a-nbox"><span>How many</span><select id="a-n"></select></label>
     </form>
-    <div id="answer" class="answer" aria-live="polite"></div>
-  </section>
-  <section class="band"><div class="wrap sec"><h2>Try one of these</h2><div id="ideas" class="ideas"></div></div></section>
-</div>
+  </details>
+</main>
 
-<div id="v-table" hidden><section class="wrap sec">
+<main id="v-table" class="wrap" hidden>
   <h2 id="tablehead"></h2><p class="note" id="tablenote"></p>
   <div class="scroll"><table class="data" id="table"></table></div>
-</section></div>
+</main>
 
-<div id="v-proof" hidden>
-  <section class="wrap sec"><h2>How often is it right?</h2><div id="proof"></div></section>
-  <section class="band only-d"><div class="wrap sec">
-    <div class="two"><div><h3>Results in all competitions: said against happened</h3><div id="calib"></div></div>
+<main id="v-proof" class="wrap" hidden>
+  <h2>How often is it right?</h2><div id="proof"></div>
+  <section class="only-d">
+    <div class="cols"><div><h3>Results in all competitions: said against happened</h3><div id="calib"></div></div>
     <div><h3>Questions this season: said against happened</h3><div id="calib2"></div></div></div>
-    <div class="two gap"><div><h3>Win, draw or loss right, all competitions</h3><div id="versus"></div><p class="note" id="market"></p></div>
+    <div class="cols"><div><h3>Win, draw or loss right, all competitions</h3><div id="versus"></div><p class="note" id="market"></p></div>
     <div><h3>By type of question, this season</h3><div id="kinds"></div></div></div>
-  </div></section>
-  <section class="wrap sec only-d"><h2>What it looks at</h2><p class="note">A factor only counts if it makes predictions better on matches the model hasn't seen.</p><div id="factors" class="factors"></div></section>
-  <section class="band"><div class="wrap sec"><h2>Latest results: was it right?</h2><div id="recent" class="fixtures"></div></div></section>
-</div>
+  </section>
+  <section><h2>Latest results</h2><div id="recent" class="list"></div></section>
+  <section class="only-d"><h2>What it looks at</h2><p class="note">A factor only counts if it makes predictions better on matches the model hasn't seen.</p><div id="factors" class="factors"></div></section>
+</main>
 
 <footer class="wrap">
   <p id="stamp"></p>

@@ -5,15 +5,15 @@ Predicts Premier League, La Liga and Champions League matches, in plain words or
 - **Simple mode**: who should win, how sure it is, the safest call, and why
 - **Detailed mode**: every scoreline, goals, corners, cards, player chances, injuries, form and what each model thinks
 - **Ask**: "Will Haaland score 2 or more?", "Man United v Sunderland: 10 or more corners?"
-- **Who's missing**: mark players out and the prediction moves by a measured amount
+- **Line-ups**: paste the team sheets, or tap who's missing, and the prediction moves by a measured amount
 - **Three competitions**, each with its own fixtures, table and accuracy record
 - **Table**: the rest of the season played out 20,000 times
 
 ## How it works
 
-1. **Data** (`footcast/data.py`): 40,000+ matches. The big five leagues go back to 2011 with shots, and Premier League matches have expected goals (xG) and full player stats.
+1. **Data** (`footcast/data.py`): 53,000+ matches. The big five leagues go back to 2004 with shots, and Premier League matches have expected goals (xG) and full player stats.
 2. **Goals model** (`footcast/model.py`): a Dixon-Coles model gives every club an attack and defence strength, fitted four ways: on goals or on chance quality, with a long or short memory.
-3. **Learning layer** (`footcast/learn.py`): one model learns to predict goals from those four views plus Elo, form, corners and rest. A second learns to predict the result directly. The final answer is the average.
+3. **Learning layer** (`footcast/learn.py`): one model learns to predict goals from those four views plus Elo, form, corners and rest. Four more predict the result directly: boosted trees, random trees, a regression and a small neural network. The final answer is the average of all five.
 4. **Team news** (`footcast/lineups.py`): missing regulars tilt the win chance. Every factor tested, including past meetings, is in `research/README.md`.
 5. **Questions** (`footcast/props.py`): player and team counts, adjusted for opponent and minutes played.
 6. **Site** (`site/`): plain HTML, CSS and JavaScript reading one `data.json`. No server.
@@ -26,18 +26,20 @@ Tested on 2,244 matches from August 2024 to 27 December 2026, each predicted onl
 |---|---|---|
 | **Footcast** | **52.9%** | **0.977** |
 | Goals model alone | 52.6% | 0.980 |
-| Elo ratings | 52.8% | 0.985 |
-| Always guess a home win | 44.9% | 1.066 |
+| Elo ratings | 52.9% | 0.985 |
+| Always guess a home win | 44.9% | 1.067 |
 
 | | Result right | Exact score right | Safest call (win or draw) |
 |---|---|---|---|
-| Premier League | 49% | 12% | 76% |
-| La Liga | 53% | 16% | 78% |
-| Champions League | 60% | 8% | 76% |
+| Premier League | 50.2% | 12% | 77% |
+| La Liga | 53.3% | 16% | 78% |
+| Champions League | 58.6% | 7% | 75% |
 
-- When it gave a team 70% or more, that team won 80% of the time (310 matches).
+- **With confirmed line-ups**, Premier League results went from 50.4% to 51.0% right on 770 matches, using a weight learned only from earlier seasons.
+- When it gave a team 70% or more, that team won 79% of the time (322 matches).
 - Player and match questions rated 75% or higher came true about 83% of the time this season.
 - The lead over the goals model alone could still be luck (95% interval for the log loss gain: -0.002 to +0.008).
+- The Premier League has become harder to call. The same method got 55% right on 2016-17 to 2023-24, though those seasons helped choose the settings.
 - For scale, published studies put bookmakers at about 52% to 55%.
 
 ## Betting odds

@@ -1,5 +1,6 @@
 """How much do missing regulars matter? Measures WEIGHT in footcast/lineups.py from starting line-ups since 2022-23."""
 import io
+import json
 from collections import defaultdict, deque
 
 import numpy as np
@@ -7,13 +8,14 @@ import pandas as pd
 from scipy.optimize import minimize_scalar
 
 from footcast.backtest import outcome
+from footcast.evaluate import OUT
 from footcast.data import current_season, get, label, load
 from footcast.learn import Learner, build
 from footcast.lineups import GAMES, value
 from footcast.names import club
 
 m, _ = load()
-X = build(m, "2013-08-01")
+X = build(m, "2006-08-01")
 gone = {}
 for y in range(2022, current_season() + 1):
     text = get(f"vaastav/Fantasy-Premier-League/master/data/{label(y)}/gws/merged_gw.csv", False)
@@ -55,4 +57,14 @@ def best(k):
 
 
 print("weight", round(best(S > 0), 2), "matches", len(y))
+# the same exam seasons as everything else, with the weight learned only from the seasons before each one
+right = {"without": 0, "with": 0, "n": 0}
+for s in np.unique(S[S >= 2024]):
+    k, w = S == s, best(S < s)
+    q = P[k] * np.exp(np.c_[w * z[k], np.zeros(k.sum()), -w * z[k]])
+    right["n"] += int(k.sum())
+    right["without"] += int((P[k].argmax(1) == y[k]).sum())
+    right["with"] += int((q.argmax(1) == y[k]).sum())
+print(right)
+OUT.with_name("lineups.json").write_text(json.dumps(right))
 print("gain when each season is scored with the others' weight:", {int(s): round(float(gain(best(S != s), S == s).mean()), 4) for s in np.unique(S)})

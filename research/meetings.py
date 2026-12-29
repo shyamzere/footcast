@@ -8,7 +8,7 @@ from footcast.data import load
 from footcast.learn import Learner, build
 
 m, _ = load()
-X = build(m, "2013-08-01", "2024-07-01")
+X = build(m, "2006-08-01", "2024-07-01")
 past, edge = defaultdict(list), {}
 for r in m.itertuples():
     k = tuple(sorted((r.home, r.away)))

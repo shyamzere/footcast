@@ -10,7 +10,7 @@ import pandas as pd
 from . import lineups, odds, props
 from .data import OLB, TEAM_STATS, current_season, get, load, team_stats
 from .evaluate import calls, report, save
-from .learn import BASE, COMPS, EXTRA, RHO, VIEWS, Learner, build, history_rows, rates_row, result_features
+from .learn import BASE, COMPS, EXTRA, RHO, VIEWS, Learner, build, history_rows, rates_row
 from .model import fit, matrix, summary
 from .names import club, display
 
@@ -203,10 +203,13 @@ def main():
     T = pd.Timestamp(today)
     m, f = load(today)
     now = current_season(today)
-    X = build(m, "2013-08-01")
+    X = build(m, "2006-08-01")
     res, V = report(X)
     res = odds.add(res, V)
     save(res)
+    extra = ROOT / "data" / "lineups.json"
+    if extra.exists():
+        res["lineups"] = json.loads(extra.read_text())
 
     learner = Learner().fit(X)
     fits = {v: fit(m, T + pd.Timedelta(days=1), c) for v, c in VIEWS.items()}
@@ -216,7 +219,7 @@ def main():
     rows = [(r.comp, r.home, r.away, pd.Timestamp(r.kickoff[:10])) for r in f.itertuples()]
     keep, D = features(fits, H, T, rows)
     lh, la, P = learner.predict(D)
-    direct = learner.direct.predict_proba(result_features(D))
+    direct = learner.result(D)
     prices = odds.market(today)
     # the market only changes our answer once the blend has beaten us on seasons it was not tuned on
     book = res.get("bookmakers", {})
@@ -273,7 +276,7 @@ def main():
                         make=[round(float(TR[(c, k)]["make"].get(t, 1)), 3) for t in clubs[c]],
                         let=[round(float(TR[(c, k)]["let"].get(t, 1)), 3) for t in clubs[c]]) for k in TEAM_STATS} for c in ("en.1", "es.1")}
     en = V[V.comp == "en.1"]
-    news = dict(weight=lineups.WEIGHT, usual=lineups.USUAL_MISS, clubs=lineups.regulars(now, set(clubs["en.1"])))
+    news = dict(weight=lineups.WEIGHT, usual=lineups.USUAL_MISS, typical=lineups.TYPICAL, clubs=lineups.regulars(now, set(clubs["en.1"])))
 
     led = json.loads(LEDGER.read_text("utf-8")) if LEDGER.exists() else {}
     led = ledger_update(led, fixtures, m, clock, now)

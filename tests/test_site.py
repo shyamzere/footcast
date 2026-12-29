@@ -60,3 +60,9 @@ def test_question_answers_are_still_honest():
     for c in a["calibration"]:
         if c["n"] >= 500:
             assert abs(c["said"] - c["happened"]) < 0.1
+
+
+def test_team_news_uses_the_measured_weight():
+    from footcast import lineups
+    n = json.loads((SITE / "data.json").read_text("utf-8"))["news"]
+    assert (n["weight"], n["usual"], n["typical"]) == (lineups.WEIGHT, lineups.USUAL_MISS, lineups.TYPICAL)

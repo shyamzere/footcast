@@ -21,6 +21,8 @@ Football match predictor. Python trains the model and writes `site/data.json`; t
 
 - The odds blend turns itself on only when it wins on seasons it was not tuned on. Do not force it.
 - Never word an odds move as an accusation of match-fixing.
+- The app opens on the list of matches; one match is one page. Simple mode there shows the verdict, three reasons and the key numbers, nothing more.
+- Shirts are plain colours. Do not add club badges.
 - Simple mode shows two accuracy numbers only: result right, exact score right. Keep it that way.
 
 ## Adding a sport (UFC is planned)

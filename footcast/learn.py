@@ -2,14 +2,15 @@
 
 Four goals models (goals or chance quality, long or short memory) each give a view of a match. This module adds
 Elo, recent form and rest, and trains a model on past predictions to turn all of that into expected goals.
-Two kinds of model share the job. One predicts each side's goals, which gives every scoreline. The other predicts
-win, draw or loss directly. Their result chances are averaged, and the scorelines are rescaled to match, so every
-number on the site agrees with every other.
+Five models share the job. One predicts each side's goals, which gives every scoreline. The other four predict win,
+draw or loss directly: boosted trees, random trees, a plain regression and a small neural network. Their result chances
+are averaged, and the scorelines are rescaled to match, so every number on the site agrees with every other.
 """
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
-from sklearn.linear_model import PoissonRegressor
+from sklearn.ensemble import ExtraTreesClassifier, HistGradientBoostingClassifier, HistGradientBoostingRegressor
+from sklearn.linear_model import LogisticRegression, PoissonRegressor
+from sklearn.neural_network import MLPClassifier
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
@@ -136,15 +137,28 @@ class Learner:
             self.parts.append(g.fit(L, y, sample_weight=w))
         F = result_features(X)
         res = np.where(X.hg > X.ag, 0, np.where(X.hg == X.ag, 1, 2))
-        self.direct = HistGradientBoostingClassifier(learning_rate=0.03, max_iter=120, max_leaf_nodes=6, min_samples_leaf=200,
-                                                     l2_regularization=30, random_state=0).fit(F, res)
+        ok = ~np.isnan(F.astype(float)).any(1)
+        F, res = F[ok].astype(float), res[ok]
+        self.direct = [
+            HistGradientBoostingClassifier(learning_rate=0.03, max_iter=120, max_leaf_nodes=6, min_samples_leaf=200, l2_regularization=30, random_state=0),
+            ExtraTreesClassifier(400, min_samples_leaf=60, max_features=0.5, random_state=0, n_jobs=-1),
+            make_pipeline(StandardScaler(), LogisticRegression(C=0.02, max_iter=2000)),
+            *[make_pipeline(StandardScaler(), MLPClassifier((24,), alpha=3, learning_rate_init=0.002, max_iter=60, early_stopping=True, random_state=k)) for k in range(4)],
+        ]
+        for d in self.direct:
+            d.fit(F, res)
         return self
+
+    def result(self, X):
+        """Win, draw and loss chances from the four direct models. The neural network is the average of four runs."""
+        P = [d.predict_proba(result_features(X).astype(float)) for d in self.direct]
+        return np.mean([P[0], P[1], P[2], np.mean(P[3:], axis=0)], axis=0)
 
     def predict(self, X):
         """Expected goals for each side, and the blended chances of home win, draw and away win."""
         lh, la = self.rates(X)
         goals = np.array([[s["home"], s["draw"], s["away"]] for s in (summary(matrix(a, b, RHO)) for a, b in zip(lh, la))])
-        return lh, la, (goals + self.direct.predict_proba(result_features(X))) / 2
+        return lh, la, (goals + 4 * self.result(X)) / 5
 
     def rates(self, X):
         L = long(X)

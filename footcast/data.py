@@ -26,7 +26,7 @@ MAX_BYTES = 30_000_000
 LEAGUES = ["en.1", "en.2", "es.1", "es.2", "de.1", "it.1", "fr.1", "nl.1", "pt.1"]
 SHOTS = {"en.1": "premier-league", "es.1": "la-liga", "de.1": "bundesliga", "it.1": "serie-a", "fr.1": "ligue-1"}
 FIRST = 2018
-FIRST_SHOTS = 2011  # the big five go back further, which gives the learning layer more to learn from
+FIRST_SHOTS = 2004  # the big five go back further, which gives the learning layer more to learn from
 
 
 def current_season(today=None) -> int:
