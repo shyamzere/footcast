@@ -1,0 +1,212 @@
+{
+"2026|en.1|arsenal|brentford": {
+"date": "2027-01-05",
+"la": 0.931,
+"lh": 2.139,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|arsenal|ipswich town": {
+"date": "2027-01-02",
+"la": 0.694,
+"lh": 2.769,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|aston villa|liverpool": {
+"date": "2026-12-30",
+"la": 1.449,
+"lh": 1.541,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|bournemouth|aston villa": {
+"date": "2027-01-02",
+"la": 1.466,
+"lh": 1.488,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|brentford|crystal palace": {
+"date": "2027-01-02",
+"la": 1.154,
+"lh": 2.113,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|brighton hove albion|bournemouth": {
+"date": "2027-01-05",
+"la": 1.103,
+"lh": 1.911,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|brighton hove albion|manchester united": {
+"date": "2027-01-02",
+"la": 1.135,
+"lh": 2.087,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|chelsea|newcastle united": {
+"date": "2027-01-03",
+"la": 1.418,
+"lh": 1.636,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|coventry city|brentford": {
+"date": "2026-12-30",
+"la": 1.984,
+"lh": 1.254,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|crystal palace|bournemouth": {
+"date": "2026-12-30",
+"la": 1.711,
+"lh": 1.372,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|everton|aston villa": {
+"date": "2027-01-05",
+"la": 1.551,
+"lh": 1.173,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|everton|manchester city": {
+"date": "2026-12-29",
+"la": 1.881,
+"lh": 0.985,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|fulham|arsenal": {
+"date": "2026-12-30",
+"la": 1.921,
+"lh": 0.883,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|hull city|leeds united": {
+"date": "2026-12-29",
+"la": 1.558,
+"lh": 0.996,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|ipswich town|chelsea": {
+"date": "2026-12-30",
+"la": 1.957,
+"lh": 1.242,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|leeds united|everton": {
+"date": "2027-01-01",
+"la": 0.932,
+"lh": 1.629,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|liverpool|coventry city": {
+"date": "2027-01-02",
+"la": 0.937,
+"lh": 2.585,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|manchester city|tottenham hotspur": {
+"date": "2027-01-03",
+"la": 0.937,
+"lh": 2.105,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|manchester united|sunderland": {
+"date": "2026-12-30",
+"la": 1.098,
+"lh": 1.789,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|newcastle united|nottingham forest": {
+"date": "2026-12-30",
+"la": 1.163,
+"lh": 1.621,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|nottingham forest|fulham": {
+"date": "2027-01-02",
+"la": 1.052,
+"lh": 1.628,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|nottingham forest|hull city": {
+"date": "2027-01-05",
+"la": 0.953,
+"lh": 1.719,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|sunderland|hull city": {
+"date": "2027-01-02",
+"la": 1.04,
+"lh": 1.398,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|sunderland|liverpool": {
+"date": "2027-01-05",
+"la": 1.766,
+"lh": 1.008,
+"made": "2026-12-29T00:37Z"
+},
+"2026|en.1|tottenham hotspur|brighton hove albion": {
+"date": "2026-12-29",
+"la": 1.52,
+"lh": 1.18,
+"made": "2026-12-29T00:37Z"
+},
+"2026|es.1|celta vigo|deportivo la coruna": {
+"date": "2027-01-03",
+"la": 1.05,
+"lh": 1.566,
+"made": "2026-12-29T00:37Z"
+},
+"2026|es.1|espanyol barcelona|barcelona": {
+"date": "2027-01-03",
+"la": 2.441,
+"lh": 0.969,
+"made": "2026-12-29T00:37Z"
+},
+"2026|es.1|levante|valencia": {
+"date": "2027-01-03",
+"la": 1.224,
+"lh": 1.404,
+"made": "2026-12-29T00:37Z"
+},
+"2026|es.1|malaga|elche": {
+"date": "2027-01-03",
+"la": 1.622,
+"lh": 1.082,
+"made": "2026-12-29T00:37Z"
+},
+"2026|es.1|rayo vallecano madrid|atletico madrid": {
+"date": "2027-01-03",
+"la": 1.72,
+"lh": 1.145,
+"made": "2026-12-29T00:37Z"
+},
+"2026|es.1|real betis balompie|deportivo alaves": {
+"date": "2027-01-03",
+"la": 1.13,
+"lh": 1.761,
+"made": "2026-12-29T00:37Z"
+},
+"2026|es.1|real madrid|getafe": {
+"date": "2027-01-03",
+"la": 0.652,
+"lh": 2.469,
+"made": "2026-12-29T00:37Z"
+},
+"2026|es.1|real racing santander|athletic": {
+"date": "2027-01-03",
+"la": 1.681,
+"lh": 1.356,
+"made": "2026-12-29T00:37Z"
+},
+"2026|es.1|real sociedad futbol|osasuna": {
+"date": "2027-01-03",
+"la": 1.143,
+"lh": 1.719,
+"made": "2026-12-29T00:37Z"
+},
+"2026|es.1|villarreal|sevilla": {
+"date": "2027-01-03",
+"la": 1.158,
+"lh": 1.821,
+"made": "2026-12-29T00:37Z"
+}
+}

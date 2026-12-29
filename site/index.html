@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Footcast match predictor</title>
+<meta name="claude:search" content="Football match predictor for the Premier League, La Liga and Champions League. Pick any two teams to see win, draw and loss chances, likely scorelines, goals and goalscorers, plus upcoming fixtures and projected league tables. Green pitch at the top with charts below. Also known as a soccer score prediction app.">
+<!--CSP--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><!--/CSP-->
+<meta name="referrer" content="no-referrer">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Win, draw and loss chances, scorelines, goals and goalscorers for the Premier League, La Liga and Champions League.">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="pitch">
+  <svg class="lines" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <g class="stripes"><path d="M0 0h150v520H0zM300 0h150v520H300zM600 0h150v520H600zM900 0h150v520H900z"/></g>
+    <g fill="none" stroke-width="3"><path d="M600 0v520M0 100h150v320H0M0 190h55v140H0M1200 100h-150v320h150M1200 190h-55v140h55M150 210a70 70 0 0 1 0 100M1050 210a70 70 0 0 0 0 100"/><circle cx="600" cy="260" r="110"/></g>
+  </svg>
+  <div class="wrap">
+    <div class="top">
+      <h1>Footcast</h1>
+      <nav id="tabs" aria-label="Competition"></nav>
+    </div>
+    <form id="pick" class="pick">
+      <label for="home">Home</label><select id="home"></select>
+      <button type="button" id="swap" aria-label="Swap home and away">Swap</button>
+      <label for="away">Away</label><select id="away"></select>
+    </form>
+    <div id="match" class="match" aria-live="polite"><p class="load">Loading predictions</p></div>
+  </div>
+</header>
+<main>
+  <section class="wrap two">
+    <div>
+      <h2>Every scoreline</h2>
+      <p class="note">How likely each full-time score is. The outlined one is the most likely.</p>
+      <div id="grid"></div>
+    </div>
+    <div>
+      <h2>Goals</h2>
+      <div id="goals" class="bars"></div>
+      <div id="scorers"></div>
+    </div>
+  </section>
+  <section class="band"><div class="wrap">
+    <h2>Next matches</h2>
+    <p class="note" id="fixnote"></p>
+    <div id="fixtures" class="fixtures"></div>
+    <button type="button" id="more" class="more">Show more</button>
+  </div></section>
+  <section class="wrap" id="tablebox">
+    <h2>Where the season is heading</h2>
+    <p class="note">The rest of the season played out 20,000 times.</p>
+    <div class="scroll"><table id="table"></table></div>
+  </section>
+  <section class="band"><div class="wrap">
+    <h2>How good is it?</h2>
+    <p class="lead" id="verdict"></p>
+    <div class="two">
+      <div><h3>When it says a chance, does it happen that often?</h3><div id="calib"></div></div>
+      <div><h3>Compared with simpler methods</h3><div id="versus"></div><p class="note" id="market"></p></div>
+    </div>
+    <h3>Latest results against what it said beforehand</h3>
+    <div id="recent" class="fixtures"></div>
+  </div></section>
+</main>
+<footer class="wrap">
+  <p id="stamp"></p>
+  <p>Data: <a href="https://github.com/openfootball">openfootball</a>, <a href="https://github.com/datasets/football-datasets">datasets/football-datasets</a>, <a href="https://github.com/vaastav/Fantasy-Premier-League">vaastav FPL</a> and <a href="https://github.com/olbauday/FPL-Core-Insights">FPL Core Insights</a>. Predictions are probabilities, not betting advice.</p>
+</footer>
+<script src="app.js"></script>
+</body>
+</html>
