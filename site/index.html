@@ -3,71 +3,95 @@
 <head>
 <meta charset="utf-8">
 <title>Footcast match predictor</title>
-<meta name="claude:search" content="Football match predictor for the Premier League, La Liga and Champions League. Pick any two teams to see win, draw and loss chances, likely scorelines, goals and goalscorers, plus upcoming fixtures and projected league tables. Green pitch at the top with charts below. Also known as a soccer score prediction app.">
+<meta name="claude:search" content="Football match predictor for the Premier League, La Liga and Champions League. Pick a match to see who should win and why, or ask how likely something is, such as a player scoring or a number of tackles, corners or cards. Has a simple mode in plain words and a detailed mode with every number. Green pitch at the top. Also known as a soccer score prediction app.">
 <!--CSP--><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'"><!--/CSP-->
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="description" content="Win, draw and loss chances, scorelines, goals and goalscorers for the Premier League, La Liga and Champions League.">
+<meta name="description" content="Who will win, and how likely is it? Premier League, La Liga and Champions League predictions in plain words.">
 <link rel="stylesheet" href="style.css">
 </head>
-<body>
-<header class="pitch">
-  <svg class="lines" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <g class="stripes"><path d="M0 0h150v520H0zM300 0h150v520H300zM600 0h150v520H600zM900 0h150v520H900z"/></g>
-    <g fill="none" stroke-width="3"><path d="M600 0v520M0 100h150v320H0M0 190h55v140H0M1200 100h-150v320h150M1200 190h-55v140h55M150 210a70 70 0 0 1 0 100M1050 210a70 70 0 0 0 0 100"/><circle cx="600" cy="260" r="110"/></g>
-  </svg>
-  <div class="wrap">
-    <div class="top">
-      <h1>Footcast</h1>
+<body class="simple">
+<header class="bar"><div class="wrap">
+  <h1>Footcast</h1>
+  <nav id="views" aria-label="Pages"></nav>
+  <div class="mode" id="mode" role="group" aria-label="How much detail"></div>
+</div></header>
+
+<div id="v-match">
+  <section class="pitch">
+    <svg class="lines" viewBox="0 0 1200 520" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <g class="stripes"><path d="M0 0h150v520H0zM300 0h150v520H300zM600 0h150v520H600zM900 0h150v520H900z"/></g>
+      <g fill="none" stroke-width="3"><path d="M600 0v520M0 100h150v320H0M0 190h55v140H0M1200 100h-150v320h150M1200 190h-55v140h55M150 210a70 70 0 0 1 0 100M1050 210a70 70 0 0 0 0 100"/><circle cx="600" cy="260" r="120"/></g>
+    </svg>
+    <div class="wrap">
       <nav id="tabs" aria-label="Competition"></nav>
-    </div>
-    <form id="pick" class="pick">
-      <label for="home">Home</label><select id="home"></select>
-      <button type="button" id="swap" aria-label="Swap home and away">Swap</button>
-      <label for="away">Away</label><select id="away"></select>
-    </form>
-    <div id="match" class="match" aria-live="polite"><p class="load">Loading predictions</p></div>
-  </div>
-</header>
-<main>
-  <section class="wrap two">
-    <div>
-      <h2>Every scoreline</h2>
-      <p class="note">How likely each full-time score is. The outlined one is the most likely.</p>
-      <div id="grid"></div>
-    </div>
-    <div>
-      <h2>Goals</h2>
-      <div id="goals" class="bars"></div>
-      <div id="scorers"></div>
+      <form id="pick" class="pick">
+        <label><span>Home</span><select id="home"></select></label>
+        <button type="button" id="swap">Swap</button>
+        <label><span>Away</span><select id="away"></select></label>
+      </form>
+      <div id="match" class="match" aria-live="polite"><p>Loading predictions</p></div>
     </div>
   </section>
-  <section class="band"><div class="wrap">
-    <h2>Next matches</h2>
-    <p class="note" id="fixnote"></p>
+  <section class="wrap sec" id="plain"></section>
+  <section class="wrap sec two only-d">
+    <div><h2>Every scoreline</h2><p class="note">How likely each full-time score is. The outlined one is the most likely of all.</p><div id="grid"></div></div>
+    <div><h2>Goals</h2><div id="goals" class="bars"></div><div id="extras"></div></div>
+  </section>
+  <section class="band only-d"><div class="wrap sec">
+    <h2>What the numbers are based on</h2><div id="compare"></div>
+    <div class="two gap"><div id="models"></div><div id="missing"></div></div>
+    <div class="two gap"><div id="form"></div><div id="h2h"></div></div>
+  </div></section>
+  <section class="wrap sec only-d" id="playerbox"><h2>Players</h2><p class="note" id="playernote"></p><div class="scroll"><table class="data" id="players"></table></div></section>
+  <section class="band"><div class="wrap sec">
+    <h2>Next matches</h2><p class="note" id="fixnote"></p>
     <div id="fixtures" class="fixtures"></div>
-    <button type="button" id="more" class="more">Show more</button>
+    <button type="button" id="more" class="go">Show more</button>
   </div></section>
-  <section class="wrap" id="tablebox">
-    <h2>Where the season is heading</h2>
-    <p class="note">The rest of the season played out 20,000 times.</p>
-    <div class="scroll"><table id="table"></table></div>
+</div>
+
+<div id="v-ask" hidden>
+  <section class="pitch short"><div class="wrap">
+    <h2>How likely is it?</h2>
+    <p class="sub">Type a question, or build one below.</p>
+    <form id="askform" class="askform"><label for="q" class="hide">Your question</label><input id="q" type="text" maxlength="140" autocomplete="off" placeholder="Will Haaland score 2 or more?"><button class="go2">Ask</button></form>
+    <p id="askhelp" class="sub" role="status"></p>
+  </div></section>
+  <section class="wrap sec ask">
+    <form id="builder" class="builder">
+      <label><span>Match</span><select id="a-match"></select></label>
+      <label><span>About</span><select id="a-who"></select></label>
+      <label><span>What</span><select id="a-what"></select></label>
+      <label id="a-nbox"><span>How many</span><select id="a-n"></select></label>
+    </form>
+    <div id="answer" class="answer" aria-live="polite"></div>
   </section>
-  <section class="band"><div class="wrap">
-    <h2>How good is it?</h2>
-    <p class="lead" id="verdict"></p>
-    <div class="two">
-      <div><h3>When it says a chance, does it happen that often?</h3><div id="calib"></div></div>
-      <div><h3>Compared with simpler methods</h3><div id="versus"></div><p class="note" id="market"></p></div>
-    </div>
-    <h3>Latest results against what it said beforehand</h3>
-    <div id="recent" class="fixtures"></div>
+  <section class="band"><div class="wrap sec"><h2>Try one of these</h2><div id="ideas" class="ideas"></div></div></section>
+</div>
+
+<div id="v-table" hidden><section class="wrap sec">
+  <h2>Where the season is heading</h2><p class="note" id="tablenote"></p>
+  <nav id="tabs2" aria-label="League"></nav>
+  <div class="scroll"><table class="data" id="table"></table></div>
+</section></div>
+
+<div id="v-proof" hidden>
+  <section class="wrap sec"><h2>How often is it right?</h2><div id="proof"></div></section>
+  <section class="band only-d"><div class="wrap sec">
+    <div class="two"><div><h3>Results: what it said against what happened</h3><div id="calib"></div></div>
+    <div><h3>Questions: what it said against what happened</h3><div id="calib2"></div></div></div>
+    <div class="two gap"><div><h3>Compared with simpler methods</h3><div id="versus"></div><p class="note" id="market"></p></div>
+    <div><h3>By type of question, this season</h3><div id="kinds"></div></div></div>
   </div></section>
-</main>
+  <section class="wrap sec"><h2>Latest results against what it said beforehand</h2><div id="recent" class="fixtures"></div></section>
+</div>
+
 <footer class="wrap">
   <p id="stamp"></p>
-  <p>Data: <a href="https://github.com/openfootball">openfootball</a>, <a href="https://github.com/datasets/football-datasets">datasets/football-datasets</a>, <a href="https://github.com/vaastav/Fantasy-Premier-League">vaastav FPL</a> and <a href="https://github.com/olbauday/FPL-Core-Insights">FPL Core Insights</a>. Predictions are probabilities, not betting advice.</p>
+  <p>Data: <a href="https://github.com/openfootball">openfootball</a>, <a href="https://github.com/datasets/football-datasets">datasets/football-datasets</a>, <a href="https://github.com/vaastav/Fantasy-Premier-League">vaastav FPL</a> and <a href="https://github.com/olbauday/FPL-Core-Insights">FPL Core Insights</a>. These are chances, not certainties, and not betting advice.</p>
 </footer>
+<script src="math.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

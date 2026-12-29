@@ -8,11 +8,13 @@ Football match predictor. Python trains the model and writes `site/data.json`; t
 - `python -m http.server -d site 8000`: view the site
 
 ## Rules
-- **No peeking.** Any feature must use only matches before the one being predicted. Seasons from 2024-25 are the final exam: choose settings on 2022-23 and 2023-24 only (`Learner`, `RHO`, `VIEWS`).
+- **No peeking.** Any feature must use only matches before the one being predicted. Seasons from 2024-25 are the final exam: choose settings on 2021-22 to 2023-24 only (`Learner`, `RHO`, `VIEWS`).
 - A change to the model is only an improvement if log loss on the validation seasons drops. Hit rate alone is too noisy.
-- `matrix()` exists in both `footcast/model.py` and `site/app.js`. Change both together; `tests/test_site.py` checks they agree.
+- `site/math.js` repeats the sums in `footcast/model.py` and `footcast/props.py`. Change both together; `tests/test_site.py` checks they agree.
 - New club spelling? Add it to `ALIASES` in `footcast/names.py`.
 - Never edit `data/ledger.json` by hand.
+- Player files change shape between seasons (2026-27 leaves zeros blank and puts all tackles in `tackles_won`). Compare season averages before trusting a new column.
+- The question box in `site/app.js` must never answer a different question from the one asked. If it can't tell, say so.
 
 ## Security
 - Site: textContent only, no inline scripts or styles, no third-party requests. Keep the Content-Security-Policy strict.

@@ -11,9 +11,8 @@ import urllib.request
 
 import numpy as np
 
-from .backtest import outcome, probs, score
-from .evaluate import OUT, WDL
-from .learn import RHO
+from .backtest import outcome, score
+from .evaluate import OUT
 from .names import club
 
 DIV = {"en.1": "E0", "es.1": "SP1"}
@@ -48,7 +47,7 @@ def compare(V, odds):
     W = V[have]
     y = outcome(W)
     book = np.array([odds[k] for k, ok in zip(keys, have) if ok])
-    ours = probs(W, RHO)[WDL].to_numpy()
+    ours = W[["ph", "pd", "pa"]].to_numpy()
     return {"n": int(have.sum()), "footcast": score(ours, y), "bookmakers": score(book, y),
             "blend": score((ours + book) / 2, y)}
 

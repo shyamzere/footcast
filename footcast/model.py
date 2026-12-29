@@ -39,7 +39,7 @@ class Fit:
 
     def rates(self, comp, h, a, neutral=False):
         i, j = self.idx.get(h), self.idx.get(a)
-        if i is None or j is None:
+        if i is None or j is None or comp not in self.mu:
             return None
         lh = self.mu[comp] + (self.home[comp] / 2 if neutral else self.home[comp]) + self.att[i] - self.dfn[j]
         la = self.mu[comp] + (self.home[comp] / 2 if neutral else 0) + self.att[j] - self.dfn[i]
@@ -130,6 +130,16 @@ def matrix(lh, la, rho):
     M[1, 0] *= 1 + la * rho
     M[1, 1] *= 1 - rho
     return M / M.sum()
+
+
+def adjust(M, p):
+    """Rescale a scoreline table so its win, draw and loss totals equal p, keeping the shape within each."""
+    k = np.arange(N)
+    side = np.sign(k[:, None] - k[None, :])
+    out = M.copy()
+    for s, q in zip((1, 0, -1), p):
+        out[side == s] *= q / M[side == s].sum()
+    return out / out.sum()
 
 
 def summary(M):

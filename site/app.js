@@ -1,213 +1,406 @@
 "use strict";
-/* Everything on the page is built with textContent, never innerHTML, so data can never run as code. */
-const N = 11;
-const pois = (k, l) => { let p = Math.exp(-l); for (let i = 1; i <= k; i++) p *= l / i; return p; };
-
-/* Same maths as footcast/model.py: tests/test_site.py checks that the two agree. */
-function matrix(lh, la, rho) {
-  const M = [];
-  let sum = 0;
-  const floor = Math.max(-0.9 / Math.max(lh, la, 1), lh * la > 1 ? -0.9 / (lh * la) : -0.9);
-  const r = Math.max(rho, floor);
-  for (let i = 0; i < N; i++) {
-    M.push([]);
-    for (let j = 0; j < N; j++) {
-      let p = pois(i, lh) * pois(j, la);
-      if (i === 0 && j === 0) p *= 1 - lh * la * r;
-      if (i === 0 && j === 1) p *= 1 + lh * r;
-      if (i === 1 && j === 0) p *= 1 + la * r;
-      if (i === 1 && j === 1) p *= 1 - r;
-      M[i].push(p);
-      sum += p;
-    }
-  }
-  return M.map(row => row.map(p => p / sum));
-}
-function facts(M) {
-  const f = { home: 0, draw: 0, away: 0, o15: 0, o25: 0, o35: 0, btts: 0, csh: 0, csa: 0, top: [0, 0], best: 0 };
-  M.forEach((row, i) => row.forEach((p, j) => {
-    if (i > j) f.home += p; else if (i === j) f.draw += p; else f.away += p;
-    if (i + j > 1) f.o15 += p;
-    if (i + j > 2) f.o25 += p;
-    if (i + j > 3) f.o35 += p;
-    if (i && j) f.btts += p;
-    if (!j) f.csh += p;
-    if (!i) f.csa += p;
-    if (p > f.best) { f.best = p; f.top = [i, j]; }
-  }));
-  /* the likeliest score within the likeliest result, so the headline never contradicts the favourite */
-  f.pick = f.home >= f.draw && f.home >= f.away ? "home" : f.away >= f.draw ? "away" : "draw";
-  f.score = [0, 0]; f.scoreP = 0;
-  M.forEach((row, i) => row.forEach((p, j) => {
-    const k = i > j ? "home" : i === j ? "draw" : "away";
-    if (k === f.pick && p > f.scoreP) { f.scoreP = p; f.score = [i, j]; }
-  }));
-  return f;
-}
-if (typeof module !== "undefined") module.exports = { matrix, facts };
-
-if (typeof document !== "undefined") (async () => {
+/* Everything on the page is built with textContent, never as HTML, so data can never run as code. */
+(async () => {
   const $ = id => document.getElementById(id);
   const el = (tag, props = {}, ...kids) => {
     const n = document.createElement(tag);
     for (const [k, v] of Object.entries(props)) {
+      if (v == null) continue;
       if (k === "class") n.className = v;
       else if (k === "css") for (const [a, b] of Object.entries(v)) n.style.setProperty(a, b);
       else if (k.startsWith("on")) n.addEventListener(k.slice(2), v);
       else n.setAttribute(k, v);
     }
-    n.append(...kids.filter(x => x != null));
+    n.append(...kids.flat().filter(x => x != null && x !== false));
     return n;
   };
+  const fill = (box, ...kids) => box.replaceChildren(...kids.flat().filter(x => x != null && x !== false));
   const pct = p => p > 0 && p < 0.01 ? "<1%" : p > 0.99 && p < 1 ? ">99%" : Math.round(p * 100) + "%";
+  const ord = n => n + (n % 100 > 10 && n % 100 < 14 ? "th" : ["th", "st", "nd", "rd"][n % 10] || "th");
+  const best = (n, w) => n === 1 ? w : `${ord(n)}-${w}`;
+  const words = p => p >= 0.9 ? "Almost certain" : p >= 0.75 ? "Very likely" : p >= 0.6 ? "Likely" : p >= 0.45 ? "About even" : p >= 0.25 ? "Possible, but less likely than not" : p >= 0.1 ? "Unlikely" : "Very unlikely";
+  const store = { get: k => { try { return localStorage.getItem(k); } catch { return null; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch { /* private window */ } } };
+  const fold = s => s.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/ø/gi, "o").replace(/ß/g, "ss").toLowerCase().replace(/[.'’]/g, " ").replace(/\s+/g, " ").trim();
+
   let D;
   try {
     const r = await fetch("data.json");
     if (!r.ok) throw new Error(r.status);
     D = await r.json();
-  } catch (e) {
+  } catch {
     $("match").replaceChildren(el("p", {}, "The predictions didn't load. Refresh the page to try again."));
     return;
   }
   const name = c => D.names[c] || c;
   const HASH = { "en.1": "premier-league", "es.1": "la-liga", cl: "champions-league" };
+  const VIEWS = { match: "Matches", ask: "Ask", table: "Table", proof: "Accuracy" };
+  const at = (comp, c) => D.clubs[comp].indexOf(c);
+  const live = f => !f.kickoff.includes("T") || new Date(f.kickoff + ":00Z") > Date.now() - 2 * 36e5;
+  const upcoming = c => D.fixtures.filter(f => (!c || f.comp === c) && live(f));
+  const fixture = (c, h, a) => D.fixtures.find(f => f.comp === c && f.home === h && f.away === a);
+  const chances = (c, h, a) => { const f = fixture(c, h, a); return f ? f.p : D.pairs[c][at(c, h)][at(c, a)]; };
   const when = k => {
-    const timed = k.includes("T");
-    const d = timed ? new Date(k + ":00Z") : new Date(k + "T12:00:00");
-    const o = { weekday: "short", day: "numeric", month: "short" };
+    const timed = k.includes("T"), d = timed ? new Date(k + ":00Z") : new Date(k + "T12:00:00"), o = { weekday: "short", day: "numeric", month: "short" };
     return d.toLocaleString([], timed ? { ...o, hour: "numeric", minute: "2-digit" } : o);
   };
-  let comp = Object.keys(HASH).find(c => "#" + HASH[c] === location.hash) || "en.1", home, away, shown = 10;
+  const S = { comp: "en.1", view: "match", home: "", away: "", shown: 10, mode: store.get("footcast-mode") === "detailed" ? "detailed" : "simple" };
 
-  const upcoming = () => D.fixtures.filter(f => f.comp === comp && (f.kickoff.includes("T") ? new Date(f.kickoff + ":00Z") > Date.now() - 2 * 36e5 : true));
-
-  function options(sel, chosen) {
-    sel.replaceChildren(...D.clubs[comp].map(c => el("option", { value: c, ...(c === chosen ? { selected: "" } : {}) }, name(c))));
-    sel.value = chosen;
+  /* ---------- how likely is one particular thing ---------- */
+  const P = D.people || { players: {}, out: {}, allow: {}, assists_per_goal: 0.75 };
+  const IDX = Object.fromEntries(D.params.order.map((k, i) => [k, 6 + i]));
+  function playerChance(p, stat, n, lam, opp, mins) {
+    const m = mins || p[3], spare = mins ? mins[0] : D.params.spare;
+    if (stat === "goals" || stat === "assists") {
+      const recent = p[3].reduce((a, b) => a + b, 0) / p[3].length, share = p[stat === "goals" ? 4 : 5];
+      if (!share || !recent) return 0;
+      const rate = lam * share * (stat === "assists" ? P.assists_per_goal : 1) / recent;
+      return Maths.mix(m, spare, x => Maths.poisTail(n, rate * x));
+    }
+    const [d, b, g] = D.params.player[stat];
+    const mu = p[IDX[stat]] * Math.pow((P.allow[stat] || {})[opp] || 1, b) * Math.pow(lam / D.params.avg, g);
+    return Maths.mix(m, spare, x => Maths.nbTail(mu * x / 90, n, d));
   }
-  function split(cls, f) {
-    return el("div", { class: cls, role: "img", "aria-label": `Home ${pct(f.home)}, draw ${pct(f.draw)}, away ${pct(f.away)}` },
-      ...[f.home, f.draw, f.away].map(p => el("span", { css: { "flex": `${p} 1 0` } }, cls === "wdl" ? pct(p) : "")));
+  function teamMeans(comp, stat, h, a) {
+    const t = D.team[comp] && D.team[comp][stat];
+    if (!t) return null;
+    const i = at(comp, h), j = at(comp, a);
+    return [t.home * t.make[i] * t.let[j], t.away * t.make[j] * t.let[i]];
   }
-  function bar(label, p, cls = "") {
-    return el("div", { class: "bar" }, el("span", {}, label), el("i", {}, el("b", { class: cls, css: { width: p * 100 + "%" } })), el("strong", {}, pct(p)));
+  const COUNT = { corners: "corners", yellows: "yellow cards", sot: "shots on target", fouls: "fouls" };
+  const PSTAT = { goals: ["Score", "goals"], assists: ["Get an assist", "assists"], shots: ["Shots", "shots"], sot: ["Shots on target", "shots on target"], tackles: ["Tackles", "tackles"],
+    fouls: ["Fouls committed", "fouls"], fouled: ["Get fouled", "fouls won"], ints: ["Interceptions", "interceptions"], yellow: ["Get a yellow card", "yellow cards"], saves: ["Saves", "saves"] };
+  const TSTAT = { win: "Win", nolose: "Not lose", winby: "Win by", goals: "Score", clean: "Concede nothing", nil: "Win without conceding", corners: "Corners", yellows: "Yellow cards", sot: "Shots on target", fouls: "Fouls" };
+  const MSTAT = { goals: "Total goals", btts: "Both teams score", draw: "Finish level", corners: "Total corners", yellows: "Total yellow cards", sot: "Total shots on target", fouls: "Total fouls" };
+  const RANGE = { p: { goals: [1, 4], assists: [1, 3], shots: [1, 7], sot: [1, 5], tackles: [1, 8], fouls: [1, 5], fouled: [1, 5], ints: [1, 5], saves: [1, 8] },
+    t: { winby: [2, 5], goals: [1, 6], corners: [2, 12], yellows: [1, 6], sot: [1, 10], fouls: [6, 18] }, m: { goals: [1, 8], corners: [6, 16], yellows: [1, 9], sot: [4, 16], fouls: [14, 34] } };
+  const A = { comp: "", home: "", away: "", who: "match", what: "goals", n: 3, not: false };
+  const kind = () => A.who[0] === "p" ? "p" : A.who === "match" ? "m" : "t";
+  const person = () => { const [, s, i] = A.who.split(":"); return { side: s, team: A[s], opp: A[s === "home" ? "away" : "home"], p: P.players[A[s]][+i] }; };
+
+  function answer(n = A.n) {
+    const r = work(n);
+    /* "under 2", "won't score": the same sum, turned round */
+    return A.not ? { ...r, p: 1 - r.p, start: r.start == null ? null : 1 - r.start, q: `This does not happen: ${r.q}` } : r;
+  }
+  function work(n) {
+    const x = chances(A.comp, A.home, A.away), M = Maths.matrix(x, D.rho), f = Maths.facts(M), k = kind(), w = A.what;
+    const h = name(A.home), a = name(A.away), why = [];
+    if (k === "p") {
+      const { side, team, opp, p } = person(), lam = x[side === "home" ? 0 : 1], full = playerChance(p, w, n, lam, opp), start = playerChance(p, w, n, lam, opp, [85]);
+      const mins = p[3], avg = Math.round(mins.reduce((s, m) => s + m, 0) / mins.length), started = mins.filter(m => m >= 45).length;
+      why.push(`He has averaged ${avg} minutes over ${name(team)}'s last ${mins.length} league games, and played at least half the match in ${started} of them.`);
+      if (w === "goals") why.push(`${name(team)} are expected to score ${lam.toFixed(1)} here, and about ${pct(p[4])} of their goals should come from him.`);
+      else if (w === "assists") why.push(`${name(team)} are expected to score ${lam.toFixed(1)} here, and he should set up about ${pct(p[5])} of the assisted ones.`);
+      else {
+        why.push(`He averages ${p[IDX[w]].toFixed(1)} ${PSTAT[w][1]} per full match, counting recent games more.`);
+        const o = (P.allow[w] || {})[opp];
+        if (o && Math.abs(o - 1) > 0.05) why.push(`${name(opp)}'s opponents get ${Math.round(Math.abs(o - 1) * 100)}% ${o > 1 ? "more" : "fewer"} ${PSTAT[w][1]} than average.`);
+        if (!o) why.push(`There's no player data for ${name(opp)}'s opponents, so they count as average.`);
+      }
+      const news = (P.out[team] || []).find(z => z[0] === p[0]);
+      if (news) why.push(`Fitness: ${news[1]}.`);
+      return { p: full * p[2], start, why, q: w === "goals" && n === 1 ? `${p[0]} (${name(team)}) scores against ${name(opp)}` : w === "assists" && n === 1 ? `${p[0]} (${name(team)}) gets an assist against ${name(opp)}` : w === "yellow" ? `${p[0]} (${name(team)}) gets a yellow card against ${name(opp)}` : `${p[0]} (${name(team)}) gets ${n}+ ${PSTAT[w][1]} against ${name(opp)}` };
+    }
+    const goals = `The model expects ${h} ${x[0].toFixed(1)}, ${a} ${x[1].toFixed(1)} on average.`;
+    if (k === "m") {
+      if (w === "goals") return { p: Maths.sum(M, (i, j) => i + j >= n), why: [goals], q: `${n}+ goals in ${h} v ${a}` };
+      if (w === "btts") return { p: f.btts, why: [goals, `${h} score in ${pct(1 - f.csa)} of simulated matches, ${a} in ${pct(1 - f.csh)}.`], q: `Both ${h} and ${a} score` };
+      if (w === "draw") return { p: f.draw, why: [goals, `About one match in four ends level.`], q: `${h} v ${a} finishes level` };
+      const mu = teamMeans(A.comp, w, A.home, A.away);
+      return { p: Maths.nbTail(mu[0] + mu[1], n, D.params.team[w][1]), why: [`Expect about ${(mu[0] + mu[1]).toFixed(1)}: ${h} ${mu[0].toFixed(1)}, ${a} ${mu[1].toFixed(1)}.`, "That comes from what each side usually gets and what the other usually allows."], q: `${n}+ ${COUNT[w]} in ${h} v ${a}` };
+    }
+    const home = A.who === "home", us = home ? h : a, them = home ? a : h, g = fn => Maths.sum(M, (i, j) => home ? fn(i, j) : fn(j, i));
+    const T = { win: [() => g((u, t) => u > t), `${us} beat ${them}`], nolose: [() => g((u, t) => u >= t), `${us} avoid defeat against ${them}`], winby: [() => g((u, t) => u - t >= n), `${us} beat ${them} by ${n} or more`],
+      goals: [() => g(u => u >= n), n === 1 ? `${us} score against ${them}` : `${us} score ${n}+ against ${them}`], clean: [() => g((u, t) => t === 0), `${us} concede nothing against ${them}`], nil: [() => g((u, t) => u > t && t === 0), `${us} beat ${them} without conceding`] };
+    if (T[w]) return { p: T[w][0](), why: [goals, ...reasons(A.comp, A.home, A.away).slice(0, 2).map(r => r.text)], q: T[w][1] };
+    const mu = teamMeans(A.comp, w, A.home, A.away)[home ? 0 : 1];
+    return { p: Maths.nbTail(mu, n, D.params.team[w][0]), why: [`Expect about ${mu.toFixed(1)} ${COUNT[w]} for ${us}, from what they usually get and what ${them} usually allow.`], q: `${us} get ${n}+ ${COUNT[w]} against ${them}` };
   }
 
-  function drawMatch() {
-    const fx = D.fixtures.find(f => f.comp === comp && f.home === home && f.away === away);
-    const at = c => D.clubs[comp].indexOf(c);
-    const [lh, la] = fx ? [fx.lh, fx.la] : D.pairs[comp][at(home)][at(away)];
-    const M = matrix(lh, la, D.rho), f = facts(M);
-    $("match").replaceChildren(
-      el("div", { class: "sides" },
-        el("div", {}, el("p", { class: "name" }, name(home)), el("p", {}, `${lh.toFixed(1)} expected goals`)),
-        el("div", {}, el("div", { class: "big" }, `${f.score[0]}\u2009\u2013\u2009${f.score[1]}`), el("small", {}, f.pick === "draw" ? "likeliest score for a draw" : `likeliest score if ${name(f.pick === "home" ? home : away)} win`)),
-        el("div", {}, el("p", { class: "name" }, name(away)), el("p", {}, `${la.toFixed(1)} expected goals`))),
-      split("wdl", f),
-      el("div", { class: "key" }, el("span", {}, `${name(home)} win`), el("span", {}, "Draw"), el("span", {}, `${name(away)} win`)));
-
-    const K = 6, max = f.best;
-    const cell = (i, j) => {
-      const p = M[i][j], s = p / max;
-      return el("td", { class: (s > 0.62 ? "hot" : "") + (i === f.top[0] && j === f.top[1] ? " best" : ""), css: { "--p": Math.round(s * 100) + "%" },
-        title: `${name(home)} ${i}, ${name(away)} ${j}: ${(p * 100).toFixed(1)}%` }, p < 0.005 ? "" : (p * 100).toFixed(0) + "%");
+  /* ---------- reasons in plain words ---------- */
+  function reasons(comp, home, away) {
+    const F = D.facts[comp], [h, a] = [F[home], F[away]], n = D.clubs[comp].length, where = comp === "cl" ? `the ${n} clubs here` : "the league", out = [];
+    const add = (size, who, text) => out.push({ size, who, text });
+    const duel = (att, def, x, y, who) => {
+      const good = n / 2 - att, weak = def - n / 2;
+      if (att <= n * 0.3 && def >= n * 0.55) add(good + weak, who, `${name(x)} have the ${best(att, "best attack")} in ${where}, up against ${name(y)}, whose defence ranks ${ord(def)}.`);
+      else if (att <= n * 0.2) add(good, who, `${name(x)} have the ${best(att, "best attack")} in ${where}.`);
+      if (def <= n * 0.2) add(n / 2 - def, who === "home" ? "away" : "home", `${name(y)} have the ${best(def, "best defence")} in ${where}.`);
+      if (att >= n * 0.75) add(att - n / 2, who === "home" ? "away" : "home", `${name(x)}'s attack ranks only ${ord(att)}.`);
     };
-    const nums = [...Array(K).keys()];
-    $("grid").replaceChildren(el("table", {},
-      el("caption", { class: "note" }, `${name(home)} goals down the side, ${name(away)} goals along the top`),
-      el("tr", {}, el("td", { css: { background: "none" } }), ...nums.map(j => el("th", { scope: "col" }, String(j)))),
-      ...nums.map(i => el("tr", {}, el("th", { scope: "row" }, String(i)), ...nums.map(j => cell(i, j))))));
-
-    $("goals").replaceChildren(bar("2 or more goals", f.o15), bar("3 or more goals", f.o25), bar("4 or more goals", f.o35),
-      bar("Both teams score", f.btts), bar(`${name(home)} score`, 1 - f.csa), bar(`${name(away)} score`, 1 - f.csh, "a"));
-
-    const side = (c, lam) => D.scorers[c] && el("div", {}, el("h4", {}, name(c)),
-      ...D.scorers[c].slice(0, 5).map(([who, s]) => el("p", {}, el("span", {}, who), el("strong", {}, pct(1 - Math.exp(-lam * s))))));
-    const a = side(home, lh), b = side(away, la);
-    $("scorers").replaceChildren(...(a || b ? [el("h2", {}, "Who scores"), el("p", { class: "note" }, "Chance of scoring at any point. Premier League clubs only."), el("div", { class: "scor" }, a, b)]
-      : [el("p", { class: "note" }, "Goalscorer chances cover Premier League clubs only, because that's where free player data exists.")]));
+    duel(h[0], a[1], home, away, "home");
+    duel(a[0], h[1], away, home, "away");
+    const gap = h[3] - a[3];
+    if (Math.abs(gap) > 60) add(Math.abs(gap) / 25, gap > 0 ? "home" : "away", `${name(gap > 0 ? home : away)} have the stronger track record over the past few seasons.`);
+    for (const [t, w] of [[home, "home"], [away, "away"]]) {
+      const l = D.form[t].slice(-5), won = l.filter(r => r[4] > r[5]).length, lost = l.filter(r => r[4] < r[5]).length;
+      if (l.length === 5 && won >= 4) add(4 + won, w, `${name(t)} are in form, with ${won} wins from their last 5.`);
+      if (l.length === 5 && lost >= 3) add(3 + lost, w === "home" ? "away" : "home", `${name(t)} have lost ${lost} of their last 5.`);
+      const miss = comp === "es.1" ? [] : (P.out[t] || []).filter(z => z[2] < 0.5 && z[3] >= 0.35);
+      if (miss.length) add(3, w === "home" ? "away" : "home", `${name(t)} are missing ${miss.slice(0, 2).map(z => z[0]).join(" and ")}. That isn't built into the win chance, so allow for it.`);
+    }
+    const f = fixture(comp, home, away);
+    if (f && f.rest && Math.abs(f.rest[0] - f.rest[1]) >= 3) add(2, f.rest[0] > f.rest[1] ? "home" : "away", `${name(f.rest[0] > f.rest[1] ? home : away)} have had more rest: ${Math.max(...f.rest)} days against ${Math.min(...f.rest)}.`);
+    add(4.5, "home", `${name(home)} are at home, which usually means about 20% more goals.`);
+    return out.sort((x, y) => y.size - x.size);
   }
 
-  function row(f, right, onclick) {
-    const s = facts(matrix(f.lh, f.la, D.rho));
+  /* ---------- pieces ---------- */
+  const split = (cls, f) => el("div", { class: cls, role: "img", "aria-label": `Home ${pct(f.home)}, draw ${pct(f.draw)}, away ${pct(f.away)}` },
+    [f.home, f.draw, f.away].map(p => el("span", { css: { flex: `${p} 1 0` } }, cls === "wdl" ? pct(p) : "")));
+  const bar = (label, p, cls = "") => el("div", { class: "row" }, el("span", {}, label), el("i", {}, el("b", { class: cls, css: { width: p * 100 + "%" } })), el("strong", {}, pct(p)));
+  const line = (l, r) => el("li", {}, el("span", {}, l), el("strong", {}, r));
+  const table = (head, rows) => el("table", { class: "data" }, el("thead", {}, el("tr", {}, head.map(h => el("th", { scope: "col" }, h)))), el("tbody", {}, rows.map(r => el("tr", { class: r.us ? "us" : null }, r.map(c => el("td", {}, String(c)))))));
+  const press = (box, items, now, fn, id) => box.replaceChildren(...Object.entries(items).map(([k, n]) => el("button", { type: "button", id: id + (HASH[k] || k), "aria-pressed": String(k === now), onclick: () => fn(k) }, n)));
+  const shot = f => `${f.score[0]}\u2009\u2013\u2009${f.score[1]}`;
+  const sayWin = (f, h, a) => Math.max(f.home, f.away) < 0.45 ? "Too close to call" : `${name(f.home >= f.away ? h : a)} to win`;
+
+  /* ---------- match page ---------- */
+  function drawMatch() {
+    const { comp, home, away } = S, x = chances(comp, home, away), M = Maths.matrix(x, D.rho), f = Maths.facts(M), H = name(home), W = name(away), d = S.mode === "detailed";
+    const top = Math.max(f.home, f.away), fx = fixture(comp, home, away);
+    $("match").replaceChildren(
+      el("p", { class: "conf" }, fx ? when(fx.kickoff) : "Not on the fixture list, so this is a what-if"),
+      el("div", { class: "big say" }, sayWin(f, home, away)),
+      el("p", { class: "conf" }, top < 0.45 ? `${name(f.home >= f.away ? home : away)} have the slight edge at ${pct(top)}` : `${pct(top)} chance. ${top >= 0.75 ? "Very likely" : top >= 0.6 ? "Likely" : "Favourites, but far from certain"}`),
+      el("div", { class: "sides" }, el("div", {}, el("h3", {}, H), d && el("p", {}, `${x[0].toFixed(2)} expected goals`)),
+        el("div", {}, el("div", { class: "big" }, shot(f)), el("p", {}, "predicted score")), el("div", {}, el("h3", {}, W), d && el("p", {}, `${x[1].toFixed(2)} expected goals`))),
+      split("wdl", f), el("div", { class: "key" }, el("span", {}, `${H} win`), el("span", {}, "Draw"), el("span", {}, `${W} win`)));
+
+    const all = [[home, x[0], away], [away, x[1], home]].flatMap(([t, l, o]) => (P.players[t] || []).map(p => [p[0], playerChance(p, "goals", 1, l, o) * p[2]])).sort((a, b) => b[1] - a[1]);
+    const why = reasons(comp, home, away), safe = name(f.safe === "home" ? home : away);
+    $("plain").replaceChildren(el("div", { class: "plain" },
+      el("div", {}, el("div", { class: "safe" }, el("p", {}, "Safest call"), el("h3", {}, `${safe} won't lose`), el("p", {}, `${pct(f.safeP)} chance they win or draw`)),
+        el("ul", { class: "lines-list" }, line("3 or more goals", `${pct(f.o25)} · ${f.o25 >= 0.55 ? "likely" : f.o25 <= 0.45 ? "less likely" : "about even"}`), line("Both teams score", `${pct(f.btts)} · ${f.btts >= 0.55 ? "likely" : f.btts <= 0.45 ? "less likely" : "about even"}`),
+          all.length ? line("Most likely to score", `${all[0][0]}, ${pct(all[0][1])}`) : null, all.length > 1 ? line("Next most likely", `${all[1][0]}, ${pct(all[1][1])}`) : null),
+        el("button", { type: "button", class: "go", onclick: () => { Object.assign(A, { comp, home, away, who: "match", what: "goals", n: 3, not: false }); go("ask"); } }, "Ask about this match")),
+      el("div", {}, el("h2", {}, "Why"), el("ul", { class: "why" }, why.slice(0, d ? 9 : 4).map(r => el("li", {}, r.text))))));
+    if (d) detail(comp, home, away, x, M, f, fx);
+  }
+
+  function detail(comp, home, away, x, M, f, fx) {
+    const H = name(home), W = name(away), nums = [0, 1, 2, 3, 4, 5];
+    $("grid").replaceChildren(el("table", {}, el("caption", {}, `${H} down the side, ${W} along the top`),
+      el("tr", {}, el("td", { class: "no" }), nums.map(j => el("th", { scope: "col" }, String(j)))),
+      nums.map(i => el("tr", {}, el("th", { scope: "row" }, String(i)), nums.map(j => { const p = M[i][j], s = p / f.best;
+        return el("td", { class: (s > 0.62 ? "hot" : "") + (i === f.top[0] && j === f.top[1] ? " best" : ""), css: { "--p": Math.round(s * 100) + "%" }, title: `${H} ${i}, ${W} ${j}: ${(p * 100).toFixed(1)}%` }, p < 0.005 ? "" : Math.round(p * 100) + "%"); })))));
+    $("goals").replaceChildren(bar("2 or more goals", f.o15), bar("3 or more goals", f.o25), bar("4 or more goals", f.o35), bar("Both teams score", f.btts), bar(`${H} concede none`, f.csh), bar(`${W} concede none`, f.csa, "a"));
+    const ex = Object.entries(COUNT).map(([k, l]) => [l, teamMeans(comp, k, home, away)]).filter(r => r[1]);
+    $("extras").replaceChildren(...(ex.length ? [el("h3", {}, "Also expected"), table(["", H, W, "Total"], ex.map(([l, m]) => [l[0].toUpperCase() + l.slice(1), m[0].toFixed(1), m[1].toFixed(1), (m[0] + m[1]).toFixed(1)]))] : [el("p", { class: "note" }, "Corners, cards and fouls are covered in the Premier League and La Liga only.")]));
+    const F = D.facts[comp], n = D.clubs[comp].length, q = t => D.form[t].slice(-5).map(r => r[4] > r[5] ? "W" : r[4] === r[5] ? "D" : "L").join(" ");
+    const cmp = [["Attack", 0], ["Defence", 1], ["Long-term results", 2]].map(([l, i]) => [ord(F[home][i]), `${l}, rank of ${n}`, ord(F[away][i])]);
+    cmp.push([F[home][3], "Elo rating", F[away][3]], [q(home), "Last five, newest on the right", q(away)]);
+    if (fx && fx.rest) cmp.push([fx.rest[0] >= 14 ? "14+" : fx.rest[0], "Days of rest", fx.rest[1] >= 14 ? "14+" : fx.rest[1]]);
+    $("compare").replaceChildren(el("div", { class: "scroll" }, el("table", { class: "data" }, el("thead", {}, el("tr", {}, el("th", {}, H), el("th", { class: "mid" }, ""), el("th", {}, W))), el("tbody", {}, cmp.map(([a, l, b]) => el("tr", {}, el("td", {}, String(a)), el("td", { class: "mid" }, l), el("td", { class: "us" }, String(b))))))));
+    $("models").replaceChildren(el("h3", {}, "What each model says"), ...(fx ? [table(["Model", H, "Draw", W], [["Goals scored", ...fx.views[0].map(pct)], ["Chances created", ...fx.views[1].map(pct)], ["Direct result", ...fx.views[2].map(pct)], Object.assign(["Final answer", pct(f.home), pct(f.draw), pct(f.away)], { us: true })]),
+      el("p", { class: "note" }, "The final answer also uses form, rest and faster-reacting versions of the first two.")] : [el("p", { class: "note" }, "The breakdown is there for matches on the fixture list.")]));
+    const out = [home, away].flatMap(t => (P.out[t] || []).slice(0, 5).map(z => [z[0], name(t), z[1]]));
+    $("missing").replaceChildren(el("h3", {}, "Injured or doubtful"), out.length ? table(["Player", "Club", "News"], out) : el("p", { class: "note" }, comp === "es.1" ? "Injury news covers Premier League clubs only." : "No injury news for these clubs."));
+    $("form").replaceChildren(el("h3", {}, "Recent matches"), ...[home, away].map(t => el("div", {}, table([name(t), "", ""], D.form[t].slice(-5).reverse().map(r => [`${r[3]} (${r[2] ? "home" : "away"})`, `${r[4]}\u2013${r[5]}`, when(r[0])])))));
+    const i = at(comp, home), j = at(comp, away), met = D.results[comp].filter(r => (r[1] === i && r[2] === j) || (r[1] === j && r[2] === i)).slice(-6).reverse();
+    $("h2h").replaceChildren(el("h3", {}, "When they last met"), met.length ? table(["Match", "Score", "Date"], met.map(r => [`${name(D.clubs[comp][r[1]])} v ${name(D.clubs[comp][r[2]])}`, `${r[3]}\u2013${r[4]}`, new Date(Date.UTC(2018, 0, 1 + r[0], 12)).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric" })]))
+      : el("p", { class: "note" }, "No meetings in this competition since 2022. Past meetings are shown for interest. They add nothing once team strength is known, so the model leaves them out."));
+    const rows = [[home, x[0], away], [away, x[1], home]].flatMap(([t, l, o]) => (P.players[t] || []).slice(0, 11).map(p => ({ t, p, v: ["goals", "assists", "shots", "tackles", "yellow"].map((s, k) => p[1] === "GK" ? null : playerChance(p, s, [1, 1, 2, 2, 1][k], l, o) * p[2]) }))).filter(r => r.v[0] != null).sort((a, b) => b.v[0] - a.v[0]);
+    $("playerbox").hidden = !rows.length;
+    $("playernote").textContent = "Chance of each happening in this match, allowing for how much each player has been playing. Premier League clubs only.";
+    $("players").replaceChildren(el("thead", {}, el("tr", {}, ["Player", "Club", "Scores", "Assists", "2+ shots", "2+ tackles", "Booked"].map((h, k) => el("th", { scope: "col", class: k === 1 ? "o" : null }, h)))),
+      el("tbody", {}, rows.map(r => el("tr", {}, el("td", {}, r.p[0]), el("td", { class: "o" }, name(r.t)), r.v.map(v => el("td", { class: "s", css: { "--p": Math.round(v * 60) + "%" } }, pct(v)))))));
+  }
+
+  function fxRow(f, result, onclick) {
+    const s = Maths.facts(Maths.matrix(f.p, D.rho)), d = S.mode === "detailed", top = Math.max(s.home, s.away);
+    const said = d ? `${pct(s.home)} / ${pct(s.draw)} / ${pct(s.away)}` : `${sayWin(s, f.home, f.away)}, ${pct(top)}`;
     return el(onclick ? "button" : "div", { class: "fx", ...(onclick ? { type: "button", onclick } : {}) },
-      el("span", { class: "t" }, el("span", {}, `${name(f.home)} v ${name(f.away)}`), el("em", {}, right || `${s.score[0]}\u2013${s.score[1]}`)),
-      split("mini", s),
-      el("span", { class: "m" }, el("span", {}, `${pct(s.home)} / ${pct(s.draw)} / ${pct(s.away)}`), el("span", {}, when(f.kickoff || f.date))));
+      el("span", { class: "t" }, el("span", {}, `${name(f.home)} v ${name(f.away)}`), el("em", {}, result || `${s.score[0]}\u2013${s.score[1]}`)), split("mini", s),
+      el("span", { class: "m" }, el("span", {}, result ? `Said: ${said}` : said), el("span", {}, when(f.kickoff || f.date))));
   }
   function drawFixtures() {
-    const list = upcoming();
-    $("fixnote").textContent = comp === "cl"
-      ? "Home, draw and away chances, with the likeliest score for the favourite. The free data lists only matches with an English club, so use the team menus above for any others."
-      : comp === "es.1" ? "Home, draw and away chances, with the likeliest score for the favourite. Dates further out can move." : "Home, draw and away chances, with the likeliest score for the favourite. Times are in your time zone.";
-    $("fixtures").replaceChildren(...list.slice(0, shown).map(f => row(f, null, () => { home = f.home; away = f.away; refresh(); scrollTo({ top: 0, behavior: "smooth" }); })));
-    if (!list.length) $("fixtures").replaceChildren(el("p", {}, "No upcoming matches in the data right now."));
-    $("more").hidden = shown >= list.length;
+    const list = upcoming(S.comp);
+    $("fixnote").textContent = "Tap a match to see the full prediction. " + (S.comp === "cl" ? "The free data lists only matches with an English club, so use the menus at the top for any others." : S.comp === "es.1" ? "Dates further out can move." : "Times are in your time zone.");
+    $("fixtures").replaceChildren(...(list.length ? list.slice(0, S.shown).map(f => fxRow(f, null, () => { S.home = f.home; S.away = f.away; drawPick(); scrollTo({ top: 0, behavior: "smooth" }); })) : [el("p", {}, "No upcoming matches in the data right now.")]));
+    $("more").hidden = S.shown >= list.length;
+  }
+  function drawPick() {
+    for (const s of ["home", "away"]) { $(s).replaceChildren(...D.clubs[S.comp].map(c => el("option", { value: c }, name(c)))); $(s).value = S[s]; }
+    drawMatch();
   }
 
+  /* ---------- ask page ---------- */
+  function drawBuilder() {
+    const opts = (box, list, now) => { box.replaceChildren(...list.map(([v, l]) => el("option", { value: v }, l))); box.value = String(now); };
+    const id = f => `${f.comp}|${f.home}|${f.away}`, seen = new Set(), list = [];
+    const add = f => { if (!seen.has(id(f))) { seen.add(id(f)); list.push([id(f), `${name(f.home)} v ${name(f.away)}${f.kickoff ? ", " + when(f.kickoff) : ""}`]); } };
+    add({ ...A, kickoff: (fixture(A.comp, A.home, A.away) || {}).kickoff });
+    upcoming().filter(f => (new Date(f.kickoff.slice(0, 10)) - Date.now()) / 864e5 < 35).forEach(add);
+    opts($("a-match"), list, id(A));
+    const ppl = s => (P.players[A[s]] || []).map((p, i) => [`p:${s}:${i}`, `${p[0]} (${name(A[s])})`]).sort((a, b) => a[1].localeCompare(b[1]));
+    opts($("a-who"), [["match", "The match"], ["home", name(A.home)], ["away", name(A.away)], ...ppl("home"), ...ppl("away")], A.who);
+    const k = kind(), counts = !!D.team[A.comp];
+    const what = k === "p" ? Object.entries(PSTAT).filter(([s]) => (person().p[1] === "GK") === (s === "saves")).map(([s, l]) => [s, l[0]]) : Object.entries(k === "m" ? MSTAT : TSTAT).filter(([s]) => counts || !COUNT[s]);
+    if (!what.some(w => w[0] === A.what)) A.what = what[0][0];
+    opts($("a-what"), what, A.what);
+    const r = RANGE[k][A.what];
+    $("a-nbox").hidden = !r;
+    if (r) { A.n = Math.min(Math.max(A.n, r[0]), r[1]); opts($("a-n"), Array.from({ length: r[1] - r[0] + 1 }, (_, i) => [r[0] + i, `${r[0] + i} or more`]), A.n); } else A.n = 1;
+    drawAnswer();
+  }
+  function drawAnswer() {
+    const r = answer(), ten = Math.round(r.p * 10), d = S.mode === "detailed", range = RANGE[kind()][A.what];
+    fill($("answer"), el("h3", {}, r.q), el("div", { class: "big" }, pct(r.p)), el("p", { class: "word" }, words(r.p)),
+      el("div", { class: "dots", role: "img", "aria-label": `About ${ten} in 10` }, Array.from({ length: 10 }, (_, i) => el("i", { class: i < ten ? "on" : "" }))),
+      r.start != null && Math.abs(r.start - r.p) >= 0.02 ? el("p", {}, `If he starts, it goes to ${pct(r.start)}.`) : null, el("ul", { class: "why" }, r.why.map(t => el("li", {}, t))),
+      d && range ? el("div", {}, el("h3", {}, "Every number"), el("div", { class: "bars" }, Array.from({ length: range[1] - range[0] + 1 }, (_, i) => bar(`${range[0] + i} or more`, work(range[0] + i).p)))) : null);
+  }
+  const NUM = { one: 1, two: 2, three: 3, four: 4, five: 5, six: 6, seven: 7, eight: 8, nine: 9, ten: 10, twice: 2, brace: 2, "hat-trick": 3, "hat trick": 3, hattrick: 3 };
+  function parse(text) {
+    const q = " " + fold(text.replace(/(\d+)[.,]5\b/g, (_, d) => String(+d + 1)).replace(/\b(over|more than) (\d+)(?![\d.,])/gi, (m, w, d, i, all) => /[.,]5/.test(text) ? d : `at least ${+d + 1}`)).replace(/[?!,:;()"]/g, " ").replace(/\s+/g, " ").replace(/ or not $/, "") + " ", has = (...w) => w.some(s => q.includes(s));
+    /* longest names first, so "Bruno Fernandes" is not read as another Bruno */
+    const teams = Object.keys(D.names).flatMap(c => [...new Set([fold(name(c)), c, ...(({ "manchester united": ["man utd", "manchester utd"], "tottenham hotspur": ["spurs"], "wolverhampton wanderers": ["wolves"], "atletico madrid": ["atleti"], "barcelona": ["barca"], "paris saint germain": ["psg"] })[c] || [])])].map(n => [n, c]))
+      .filter(([n]) => q.includes(` ${n} `) || q.includes(` ${n}s `)).sort((a, b) => b[0].length - a[0].length);
+    const people = Object.entries(P.players).flatMap(([t, l]) => l.map((p, i) => { const short = fold(p[0]), full = fold(p[p.length - 1]), last = short.split(" ").pop(); return { t, i, p, score: full.split(" ").filter(w => w.length > 2 && q.includes(` ${w} `)).length > 1 ? 200 + full.length :  q.includes(` ${short} `) || q.includes(` ${short} s `) ? 100 + short.length : last.length > 3 && (q.includes(` ${last} `) || q.includes(` ${last} s `)) ? last.length : full.split(" ").slice(1).some(w => w.length > 4 && q.includes(` ${w} `)) ? 1 : 0 }; }))
+      .filter(z => z.score).sort((a, b) => b.score - a.score);
+    const spot = z => q.indexOf(` ${z[0]}`), club = [...new Set([...teams].sort((a, b) => spot(a) - spot(b)).map(z => z[1]))], who = people.find(z => club.includes(z.t)) || people[0];
+    if (!who) for (const [t, l] of Object.entries(P.out)) for (const z of l) if (z[2] === 0 && q.includes(` ${fold(z[0])} `)) return `${z[0]} isn't expected to play for ${name(t)} right now: ${z[1]}.`;
+    const rest = who ? club.filter(c => c !== who.t) : club, first = who ? who.t : club[0];
+    if (!first) return "I couldn't find a team or player in that. Player questions cover Premier League clubs only. Try a surname, like Haaland, or build it below.";
+    const other = who ? rest[0] : club[1];
+    let f = upcoming().find(z => (z.home === first || z.away === first) && (!other || z.home === other || z.away === other));
+    if (!f && other) { const c = ["en.1", "es.1", "cl"].find(k => at(k, first) >= 0 && at(k, other) >= 0); if (c) f = { comp: c, home: first, away: other }; }
+    if (!f) return `I can't find a coming match for ${name(first)}${other ? " against " + name(other) : ""}.`;
+    const digit = q.match(/ (\d+)\s?(\+|or more|goals?|shots?|tackles?|fouls?|corners?|cards?|yellows?|assists?|saves?|interceptions?)/) || q.match(/(?:at least|over|more than|under|fewer than|less than|at most|by) (\d+)/) || q.match(/ (\d+) /);
+    let n = digit ? +digit[1] : 1;
+    for (const w of Object.keys(NUM)) if (!digit && q.includes(` ${w} `)) { n = NUM[w]; break; }
+    if (/ (exactly|exact) /.test(q) || / \d ?- ?\d /.test(q)) return "I can't answer exact numbers here, only \"this many or more\" and \"fewer than\". For exact scores, open the match in Detailed mode.";
+    let not = false;
+    const cap = q.match(/ (?:under|less than|fewer than|below) (\d+)/), most = q.match(/ (?:at most|no more than) (\d+)/) || q.match(/ (\d+) or (?:fewer|less|under) /);
+    if (cap) { n = +cap[1]; not = true; } else if (most) { n = +most[1] + 1; not = true; }
+    else if (/ (not|won t|wont|doesn t|fails? to|no) /.test(q) && has("score", "goal", "assist", "shot", "tackle", "card", "booked") && !has("not lose", "won t lose", "not concede")) not = true;
+    if (n < 1) return "That one is always certain. Try a bigger number.";
+    const next = { comp: f.comp, home: f.home, away: f.away, not, n, who: "match", what: "goals" }, side = c => c === f.home ? "home" : "away";
+    const count = has("corner") ? "corners" : has("yellow", "card", "booked", "booking") ? "yellows" : has("on target") ? "sot" : has("foul") ? "fouls" : null;
+    if (who) {
+      next.who = `p:${side(who.t)}:${who.i}`;
+      next.what = has("assist") ? "assists" : has("tackle") ? "tackles" : has("intercept") ? "ints" : has("save") ? "saves" : has("on target") ? "sot" : has("shot", "shoot") ? "shots" : has("yellow", "card", "booked", "booking") ? "yellow" : has("fouled", "get foul", "win a foul", "fouls won") ? "fouled" : has("foul") ? "fouls" : has("goal", "score", "brace", "hat") ? "goals" : null;
+      if (!next.what) return `I found ${who.p[0]}, but not what you want to know. Try goals, assists, shots, tackles, fouls, interceptions or cards.`;
+      if ((who.p[1] === "GK") !== (next.what === "saves")) return who.p[1] === "GK" ? `${who.p[0]} is a goalkeeper, so I can only answer questions about saves.` : `${who.p[0]} isn't a goalkeeper, so there are no saves to predict.`;
+    } else {
+      const total = club.length > 1 && !has("win", "beat", "lose", " against ") || has("total", "both teams", "match");
+      if (has("both teams", "btts")) next.what = "btts";
+      else if (has("draw", "level") && !has("win or draw")) next.what = "draw";
+      else if (count) { next.what = count; if (!total) next.who = side(first); if (!D.team[f.comp]) return "Corners, cards and fouls are covered in the Premier League and La Liga only."; }
+      else if (has("clean sheet", "concede nothing", "not concede")) Object.assign(next, { what: "clean", who: side(first) });
+      else if (has("to nil", "without conceding")) Object.assign(next, { what: "nil", who: side(first) });
+      else if (has("not lose", "avoid defeat", "win or draw", "won t lose")) Object.assign(next, { what: "nolose", who: side(first) });
+      else if (has("win", "beat")) { const by = q.match(/ by (\d+|one|two|three|four|five) /), m = by ? NUM[by[1]] || +by[1] : 1; Object.assign(next, { what: m > 1 ? "winby" : "win", who: side(first), n: m }); }
+      else if (has("lose")) { const l = side(first); Object.assign(next, { what: "win", who: l === "home" ? "away" : "home" }); }
+      else if (has("goal", "score")) { if (!total) next.who = side(first); }
+      else return "I found the match, but not what you want to know. Try winning, goals, corners, cards or a player's name.";
+      if (next.who === "match" && next.what === "goals" && !digit && !not && n === 1) next.n = 3;
+    }
+    Object.assign(A, next);
+    return "";
+  }
+  function ask(text) {
+    $("q").value = text;
+    const e = parse(text);
+    $("askhelp").textContent = e;
+    if (!e) { drawBuilder(); $("answer").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+  }
+  function drawIdeas() {
+    const f = upcoming("en.1").slice(0, 6), top = t => (P.players[t] || [])[0], l = [];
+    if (f[0] && top(f[0].home)) l.push(`Will ${top(f[0].home)[0]} score against ${name(f[0].away)}?`);
+    if (f[2] && top(f[2].away)) l.push(`Will ${top(f[2].away)[0]} get 3 or more shots?`);
+    const tk = f[1] && [...(P.players[f[1].away] || [])].sort((a, b) => b[IDX.tackles] - a[IDX.tackles])[0];
+    if (tk) l.push(`Will ${tk[0]} make 3 or more tackles?`);
+    if (f[3]) l.push(`Will ${name(f[3].away)} beat ${name(f[3].home)} by 2?`);
+    if (f[4]) l.push(`${name(f[4].home)} v ${name(f[4].away)}: 10 or more corners?`);
+    const s = upcoming("es.1").find(z => ["barcelona", "real madrid"].includes(z.home) || ["barcelona", "real madrid"].includes(z.away));
+    if (s) l.push(`Will both teams score in ${name(s.home)} v ${name(s.away)}?`);
+    $("ideas").replaceChildren(...l.map(t => el("button", { type: "button", onclick: () => ask(t) }, t)));
+  }
+
+  /* ---------- table and accuracy pages ---------- */
   function drawTable() {
-    const t = D.tables[comp];
-    $("tablebox").hidden = !t;
-    if (!t) return;
-    const tint = (p, c) => el("td", { class: p < 0.005 ? "z" : c, css: { "--p": Math.round(p * 55) + "%" } }, p === 0 ? "–" : pct(p));
-    const head = [["Team"], ["Played", "o"], ["Points"], ["Goal diff.", "o"], ["Final points"], ["Title"], ["Top four"], ["Relegated"]];
-    $("table").replaceChildren(el("thead", {}, el("tr", {}, ...head.map(([h, c]) => el("th", { scope: "col", class: c || "" }, h)))),
-      el("tbody", {}, ...t.map(r => el("tr", {}, el("td", {}, name(r.team)), el("td", { class: "o" }, String(r.played)), el("td", {}, String(r.pts)),
-        el("td", { class: "o" }, (r.gd > 0 ? "+" : "") + r.gd), el("td", {}, String(Math.round(r.proj))), tint(r.title, "s"), tint(r.top, "s"), tint(r.down, "d")))));
+    const c = D.tables[S.comp] ? S.comp : "en.1", d = S.mode === "detailed";
+    press($("tabs2"), Object.fromEntries(Object.keys(D.tables).map(k => [k, D.comps[k]])), c, k => setComp(k), "table-");
+    $("tablenote").textContent = "We played out the rest of the season 20,000 times. This is how often each thing happened.";
+    const tint = (p, k) => el("td", { class: p < 0.005 ? "z" : k, css: { "--p": Math.round(p * 55) + "%" } }, p === 0 ? "\u2013" : pct(p));
+    const head = ["Team", ...(d ? ["Played", "Goal diff."] : []), "Points now", "Points at the end", "Win the league", "Top four", "Go down"];
+    $("table").replaceChildren(el("thead", {}, el("tr", {}, head.map(h => el("th", { scope: "col" }, h)))), el("tbody", {}, D.tables[c].map(r => el("tr", {}, el("td", {}, name(r.team)),
+      d ? [el("td", {}, String(r.played)), el("td", {}, (r.gd > 0 ? "+" : "") + r.gd)] : null, el("td", {}, String(r.pts)), el("td", {}, String(Math.round(r.proj))), tint(r.title, "s"), tint(r.top, "s"), tint(r.down, "d")))));
   }
-
   function drawProof() {
-    const e = D.evaluation, c = e.confident.find(x => x.over === 0.7);
-    $("verdict").textContent = `Tested on ${e.footcast.n.toLocaleString()} matches since August ${e.seasons[0]}, each predicted using only what was known beforehand. `
-      + `It picked the right result ${pct(e.footcast.hit)} of the time, and ${pct(c.hit)} when it was at least 70% sure (${c.n} matches). `
-      + `The likeliest score overall was exactly right ${pct(e.score_top1)} of the time.`;
-    const rows = [["Footcast", e.footcast, "us"], ["Goals model alone", e.plain], ["Elo ratings", e.elo], ["Same guess every match", e.base]];
-    if (e.bookmakers) rows.push([`Footcast (same ${e.bookmakers.n} matches)`, e.bookmakers.footcast, "us"], [`Bookmakers (${e.bookmakers.n} matches)`, e.bookmakers.bookmakers]);
-    $("versus").replaceChildren(el("table", {}, el("tr", {}, el("th", {}, "Method"), el("th", {}, "Right result"), el("th", {}, "Error score")),
-      ...rows.map(([n, s, k]) => el("tr", { class: k || "" }, el("td", {}, n), el("td", {}, (s.hit * 100).toFixed(1) + "%"), el("td", {}, s.logloss.toFixed(3))))));
-    const sure = e.gain_ci[0] > 0;
-    $("market").textContent = "Error score is log loss: lower is better, and it punishes being confidently wrong. "
-      + (sure ? "The lead over the goals model alone is statistically solid. " : "The lead over the goals model alone is small enough that it could be luck. ")
-      + (e.bookmakers ? "" : "It hasn't been compared with bookmaker odds yet, which are the toughest benchmark.");
-    if (D.live) $("verdict").textContent += ` Since going live it has called ${D.live.hit} of ${D.live.n} results right.`;
-    $("recent").replaceChildren(...D.recent.slice(0, 8).map(r => row(r, `${r.score[0]}\u2013${r.score[1]}`)));
-    $("stamp").textContent = `Updated ${new Date(D.updated).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Trained on ${D.matches.toLocaleString()} matches. `
-      + `Results up to: ${Object.entries(D.data_to).map(([k, v]) => `${D.comps[k]} ${when(v)}`).join(", ")}.`;
+    const e = D.evaluation, q = D.asked, c = e.calls, t = c.tiers.find(z => z.over === 0.75), n = (p, text) => el("div", {}, el("div", { class: "big" }, pct(p)), el("p", {}, text));
+    fill($("proof"), el("div", { class: "nums" }, n(c.hit, `of safest calls came true (a team wins or draws), over ${c.n.toLocaleString()} matches`), n(e.footcast.hit, `of matches had the exact result right: win, draw or loss. Always guessing a home win gets ${pct(e.base.hit)}`), n(q.yes75, `of player and team questions came true when it rated them 75% or higher (${q.yes75_n.toLocaleString()} questions this season)`)),
+      el("p", { class: "lead" }, `The first two are for matches since August ${e.seasons[0]}. Every one was predicted using only what was known before that week.`),
+      el("p", { class: "lead" }, `Nobody can call 75% of exact results. Football has too much luck in it: one deflection can turn a win into a draw. So look at how sure it is. When it gave a safest call at least 75%, it held ${pct(t.hit)} of the time.`),
+      D.live ? el("p", { class: "lead" }, `Since going live: ${D.live.hit} of ${D.live.n} exact results and ${D.live.safe} of ${D.live.n} safest calls.`) : null);
+    const rows = [Object.assign(["Footcast", e.footcast], { us: 1 }), ["Goals model alone", e.plain], ["Elo ratings", e.elo], ["Always guess a home win", e.base]];
+    if (e.bookmakers) rows.push([`Bookmakers (${e.bookmakers.n} matches)`, e.bookmakers.bookmakers], [`Footcast on those`, e.bookmakers.footcast]);
+    $("versus").replaceChildren(table(["Method", "Right result", "Error score"], rows.map(r => Object.assign([r[0], (r[1].hit * 100).toFixed(1) + "%", r[1].logloss.toFixed(3)], { us: r.us }))));
+    $("market").textContent = "Error score is log loss: lower is better, and it punishes being confidently wrong. " + (e.gain_ci[0] > 0 ? "The lead over the goals model is statistically solid. " : "The lead over the goals model is small enough that it could be luck. ") + (e.bookmakers ? "" : "It hasn't been compared with bookmaker odds yet, which are the toughest benchmark.");
+    const label = k => k.startsWith("team_") ? "Match " + COUNT[k.slice(5)] : PSTAT[k][1][0].toUpperCase() + PSTAT[k][1].slice(1);
+    $("kinds").replaceChildren(table(["Question", "Said", "Happened"], Object.entries(q.by).map(([k, v]) => [label(k), (v.said * 100).toFixed(1) + "%", (v.happened * 100).toFixed(1) + "%"])));
+    $("stamp").textContent = `Updated ${new Date(D.updated).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Learned from ${D.matches.toLocaleString()} matches. Results up to: ${Object.entries(D.data_to).map(([k, v]) => `${D.comps[k]} ${when(v)}`).join(", ")}.`;
+    $("recent").replaceChildren(...D.recent.slice(0, 8).map(r => fxRow(r, `${r.score[0]}\u2013${r.score[1]}`)));
   }
   function drawCalib() {
-    const box = $("calib"), W = box.clientWidth, H = 300, L = 44, B = 44, T = 10, R = 12, NS = "http://www.w3.org/2000/svg";
-    if (!W) return;
-    const s = (t, a, txt) => { const n = document.createElementNS(NS, t); for (const k in a) n.setAttribute(k, a[k]); if (txt) n.textContent = txt; return n; };
-    const x = p => L + p * (W - L - R), y = p => H - B - p * (H - B - T);
-    const g = s("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Chart: predicted chance against how often it happened. The dots sit close to the diagonal." });
-    for (const p of [0, 0.25, 0.5, 0.75, 1]) g.append(s("line", { class: "ax", x1: x(0), x2: x(1), y1: y(p), y2: y(p) }),
-      s("text", { x: L - 8, y: y(p) + 5, "text-anchor": "end" }, p * 100 + "%"), s("text", { x: x(p), y: H - B + 20, "text-anchor": p === 1 ? "end" : "middle" }, p * 100 + "%"));
-    g.append(s("line", { class: "ideal", x1: x(0), y1: y(0), x2: x(1), y2: y(1) }), s("text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle" }, "What it said (up the side: what happened)"),
-      s("text", { x: x(0.3), y: y(0.58), "text-anchor": "middle" }, "Dashed line = perfect"));
-    for (const c of D.evaluation.calibration) {
-      const dot = s("circle", { cx: x(c.said), cy: y(c.happened), r: 7 });
-      dot.append(s("title", {}, `Said ${pct(c.said)}, happened ${pct(c.happened)} (${c.n} predictions)`));
-      g.append(dot);
+    for (const [id, data] of [["calib", D.evaluation.calibration], ["calib2", D.asked.calibration]]) {
+      const box = $(id), W = box.clientWidth, H = 280, L = 44, B = 44, T = 10, R = 14;
+      if (!W) continue;
+      const s = (t, a, txt) => { const n = document.createElementNS("http://www.w3.org/2000/svg", t); for (const k in a) n.setAttribute(k, a[k]); if (txt) n.textContent = txt; return n; };
+      const x = p => L + p * (W - L - R), y = p => H - B - p * (H - B - T), g = s("svg", { class: "cal", viewBox: `0 0 ${W} ${H}`, role: "img", "aria-label": "Predicted chance against how often it happened. The dots sit close to the diagonal." });
+      for (const p of [0, 0.5, 1]) g.append(s("line", { class: "ax", x1: x(0), x2: x(1), y1: y(p), y2: y(p) }), s("text", { x: L - 8, y: y(p) + 5, "text-anchor": "end" }, p * 100 + "%"), s("text", { x: x(p), y: H - B + 20, "text-anchor": p === 1 ? "end" : "middle" }, p * 100 + "%"));
+      g.append(s("line", { class: "ideal", x1: x(0), y1: y(0), x2: x(1), y2: y(1) }), s("text", { x: (L + W - R) / 2, y: H - 4, "text-anchor": "middle" }, "What it said (up the side: what happened)"), s("text", { x: x(0.28), y: y(0.6), "text-anchor": "middle" }, "Dashed line = perfect"));
+      for (const c of data) { const o = s("circle", { cx: x(c.said), cy: y(c.happened), r: 7 }); o.append(s("title", {}, `Said ${pct(c.said)}, happened ${pct(c.happened)} (${c.n.toLocaleString()})`)); g.append(o); }
+      box.replaceChildren(g);
     }
-    box.replaceChildren(g);
   }
 
-  function refresh() { options($("home"), home); options($("away"), away); drawMatch(); }
+  /* ---------- moving around ---------- */
+  function drawTabs() { press($("tabs"), D.comps, S.comp, setComp, "tab-"); }
   function setComp(c) {
-    comp = c; shown = 10;
-    const f = upcoming()[0];
-    [home, away] = f ? [f.home, f.away] : D.clubs[c];
-    $("tabs").replaceChildren(...Object.entries(D.comps).map(([k, n]) => el("button", { type: "button", id: "tab-" + HASH[k], "aria-pressed": String(k === comp), onclick: () => { history.replaceState(null, "", "#" + HASH[k]); setComp(k); } }, n)));
-    refresh(); drawFixtures(); drawTable();
+    S.comp = c; S.shown = 10;
+    const f = upcoming(c)[0];
+    [S.home, S.away] = f ? [f.home, f.away] : D.clubs[c];
+    if (S.view === "match") hash(HASH[c]);
+    drawTabs(); drawPick(); drawFixtures(); drawTable();
+  }
+  const hash = h => { try { history.replaceState(null, "", "#" + h); } catch { /* not allowed in some embeds */ } };
+  function go(v) {
+    S.view = v;
+    for (const k of Object.keys(VIEWS)) $("v-" + k).hidden = k !== v;
+    press($("views"), VIEWS, v, go, "view-");
+    hash(v === "match" ? HASH[S.comp] : v);
+    if (v === "ask") { if (!A.comp) Object.assign(A, { comp: S.comp, home: S.home, away: S.away }); drawBuilder(); }
+    if (v === "proof") drawCalib();
+    scrollTo(0, 0);
+  }
+  function setMode(m) {
+    S.mode = m; store.set("footcast-mode", m);
+    document.body.className = m;
+    press($("mode"), { simple: "Simple", detailed: "Detailed" }, m, setMode, "mode-");
+    if (S.home) { drawMatch(); drawFixtures(); drawTable(); drawProof(); drawCalib(); if (A.comp) drawAnswer(); }
   }
   $("pick").addEventListener("submit", e => e.preventDefault());
-  $("home").addEventListener("change", e => { if (e.target.value === away) away = home; home = e.target.value; refresh(); });
-  $("away").addEventListener("change", e => { if (e.target.value === home) home = away; away = e.target.value; refresh(); });
-  $("swap").addEventListener("click", () => { [home, away] = [away, home]; refresh(); });
-  $("more").addEventListener("click", () => { shown += 20; drawFixtures(); });
-  addEventListener("hashchange", () => { const c = Object.keys(HASH).find(k => "#" + HASH[k] === location.hash); if (c && c !== comp) setComp(c); });
-  setComp(comp);
-  drawProof();
+  $("home").addEventListener("change", e => { if (e.target.value === S.away) S.away = S.home; S.home = e.target.value; drawPick(); });
+  $("away").addEventListener("change", e => { if (e.target.value === S.home) S.home = S.away; S.away = e.target.value; drawPick(); });
+  $("swap").addEventListener("click", () => { [S.home, S.away] = [S.away, S.home]; drawPick(); });
+  $("more").addEventListener("click", () => { S.shown += 20; drawFixtures(); });
+  $("askform").addEventListener("submit", e => { e.preventDefault(); if ($("q").value.trim()) ask($("q").value); });
+  $("builder").addEventListener("submit", e => e.preventDefault());
+  $("a-match").addEventListener("change", e => { [A.comp, A.home, A.away] = e.target.value.split("|"); A.not = false; A.who = "match"; A.what = "goals"; A.n = 3; drawBuilder(); });
+  $("a-who").addEventListener("change", e => { A.not = false; A.who = e.target.value; A.what = kind() === "t" ? "win" : "goals"; A.n = kind() === "m" ? 3 : 1; drawBuilder(); });
+  $("a-what").addEventListener("change", e => { A.not = false; A.what = e.target.value; const r = RANGE[kind()][A.what]; A.n = r ? Math.floor(r[0] + (r[1] - r[0]) * (kind() === "p" ? 0.2 : 0.4)) : 1; drawBuilder(); });
+  $("a-n").addEventListener("change", e => { A.not = false; A.n = +e.target.value; drawAnswer(); });
+  const route = () => { const h = location.hash.slice(1), c = Object.keys(HASH).find(k => HASH[k] === h); if (c) { S.view = "match"; setComp(c); go("match"); } else if (VIEWS[h]) go(h); };
+  addEventListener("hashchange", route);
+
+  const start = location.hash.slice(1);
+  setMode(S.mode);
+  setComp(Object.keys(HASH).find(k => HASH[k] === start) || "en.1");
+  drawProof(); drawIdeas();
+  go(VIEWS[start] ? start : "match");
   const ro = new ResizeObserver(drawCalib);
-  ro.observe($("calib"));
+  ro.observe($("v-proof"));
 })();

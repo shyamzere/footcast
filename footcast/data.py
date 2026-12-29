@@ -26,6 +26,7 @@ MAX_BYTES = 30_000_000
 LEAGUES = ["en.1", "en.2", "es.1", "es.2", "de.1", "it.1", "fr.1", "nl.1", "pt.1"]
 SHOTS = {"en.1": "premier-league", "es.1": "la-liga", "de.1": "bundesliga", "it.1": "serie-a", "fr.1": "ligue-1"}
 FIRST = 2018
+FIRST_SHOTS = 2011  # the big five go back further, which gives the learning layer more to learn from
 
 
 def current_season(today=None) -> int:
@@ -110,7 +111,7 @@ def _champions(rows, now):
 
 def _shots(now):
     out = []
-    for y in range(FIRST, now + 1):
+    for y in range(FIRST_SHOTS, now + 1):
         for lg, slug in SHOTS.items():
             text = get(f"datasets/football-datasets/main/datasets/{slug}/season-{str(y)[2:]}{str(y + 1)[2:]}.csv", y == now)
             if not text:
@@ -177,6 +178,27 @@ def _fpl_xg(now):
             if isinstance(home, str) and isinstance(away, str) and (ax or hx):
                 out.append(("en.1", y, club(home), club(away), hx, ax))
     return pd.DataFrame(out, columns=["comp", "season", "home", "away", "hxg", "axg"])
+
+
+TEAM_STATS = {"corners": ("HC", "AC"), "yellows": ("HY", "AY"), "reds": ("HR", "AR"), "shots": ("HS", "AS"),
+              "sot": ("HST", "AST"), "fouls": ("HF", "AF")}
+
+
+def team_stats(now, seasons=4):
+    """Corners, cards, shots and fouls for the Premier League and La Liga, one row per match."""
+    out = []
+    for y in range(now - seasons, now + 1):
+        for lg in ("en.1", "es.1"):
+            text = get(f"datasets/football-datasets/main/datasets/{SHOTS[lg]}/season-{str(y)[2:]}{str(y + 1)[2:]}.csv", y == now)
+            for r in csv.DictReader(io.StringIO(text or "")):
+                if r.get("FTHG"):
+                    row = dict(date=r["Date"], comp=lg, season=y, home=club(r["HomeTeam"]), away=club(r["AwayTeam"]))
+                    for k, (h, a) in TEAM_STATS.items():
+                        row[k + "_h"], row[k + "_a"] = (float(r[c]) if r.get(c) else np.nan for c in (h, a))
+                    out.append(row)
+    d = pd.DataFrame(out)
+    d["date"] = pd.to_datetime(d.date)
+    return d.sort_values("date").reset_index(drop=True)
 
 
 def load(today=None):

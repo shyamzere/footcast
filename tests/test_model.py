@@ -5,12 +5,12 @@ import pandas as pd
 import pytest
 
 from footcast.data import current_season, parse_cl
-from footcast.evaluate import WDL  # noqa: F401  (import check)
 from footcast.export import ledger_update, not_started, simulate
-from footcast.model import Config, fit, matrix, summary
+from footcast.evaluate import calls
+from footcast.model import Config, adjust, fit, matrix, summary
 from footcast.names import club
 from footcast.odds import parse
-from footcast.scorers import shares
+from footcast.props import mix, nb_tail, scoring_shares
 
 
 @pytest.mark.parametrize("lh,la", [(0.2, 0.2), (1.5, 1.1), (4.5, 0.3), (3.8, 3.9)])
@@ -83,16 +83,16 @@ def test_ledger_only_accepts_predictions_before_kickoff():
     now = datetime(2026, 12, 29, 20, 0, tzinfo=timezone.utc)
     assert not not_started("2026-12-29T19:30", now) and not_started("2026-12-29T20:15", now)
     assert not not_started("2026-12-29", now) and not_started("2026-12-30", now)
-    f = [dict(comp="en.1", home="a", away="b", kickoff="2026-12-29T19:30", lh=1, la=1),
-         dict(comp="en.1", home="c", away="d", kickoff="2026-12-30T19:30", lh=2, la=1)]
+    f = [dict(comp="en.1", home="a", away="b", kickoff="2026-12-29T19:30", p=[1, 1, 0.4, 0.3]),
+         dict(comp="en.1", home="c", away="d", kickoff="2026-12-30T19:30", p=[2, 1, 0.6, 0.2])]
     none = pd.DataFrame(columns=["season", "comp", "home", "away", "hg", "ag", "date"])
     led = ledger_update({}, f, none, now, 2026)
     assert list(led) == ["2026|en.1|c|d"]
     done = pd.DataFrame([(2026, "en.1", "c", "d", 2, 0, pd.Timestamp("2026-12-30"))], columns=none.columns)
-    led = ledger_update(led, [dict(f[1], lh=9)], done, now, 2026)
+    led = ledger_update(led, [dict(f[1], p=[9, 9, 0.5, 0.2])], done, now, 2026)
     assert led["2026|en.1|c|d"]["score"] == [2, 0]
-    again = ledger_update(led, [dict(f[1], lh=5)], done, now, 2026)
-    assert again["2026|en.1|c|d"]["lh"] != 5  # settled predictions never change
+    again = ledger_update(led, [dict(f[1], p=[5, 5, 0.1, 0.1])], done, now, 2026)
+    assert again["2026|en.1|c|d"]["p"][0] != 5  # settled predictions never change
 
 
 def test_simulated_table_adds_up():
@@ -105,10 +105,29 @@ def test_simulated_table_adds_up():
 
 
 def test_goal_shares_sum_to_one_less_own_goals():
-    p = pd.DataFrame(dict(team=["x"] * 3, pos=["FWD", "MID", "GK"], minutes=[900, 900, 900], xg=[5, 2, 0],
-                          goals=[6, 1, 0], recent=[90, 80, 90], avail=[1, 1, 1]))
-    s = shares(p)
-    assert s.share.sum() == pytest.approx(0.97) and s.share.iloc[0] > s.share.iloc[1] and s.share.iloc[2] == 0
+    p = pd.DataFrame(dict(team=["x"] * 4, pos=["FWD", "MID", "GK", "FWD"], xg=[0.5, 0.2, 0, 0.6], goals=[0.6, 0.1, 0, 0.6], xa=[0.1, 0.3, 0, 0.1],
+                          assists=[0.1, 0.2, 0, 0.1], recent=[90, 80, 90, 90]))
+    s = scoring_shares(p, pd.Series([1.0, 1.0, 1.0, 0.0]))
+    assert s.gshare.sum() == pytest.approx(0.97)
+    assert s.gshare[0] > s.gshare[1] and s.gshare[2] == 0 and s.gshare[3] == 0  # keepers and injured players get none
+
+
+def test_scorelines_agree_with_the_final_result_chances():
+    M = adjust(matrix(1.7, 1.0, -0.055), (0.5, 0.3, 0.2))
+    s = summary(M)
+    assert (s["home"], s["draw"], s["away"]) == pytest.approx((0.5, 0.3, 0.2)) and M.min() >= 0
+
+
+def test_count_chances_fall_as_the_bar_rises():
+    p = [float(nb_tail(2.4, n, 15)) for n in range(0, 8)]
+    assert p[0] == pytest.approx(1) and p == sorted(p, reverse=True)
+    assert mix([90, 90], lambda x: nb_tail(x / 90, 1, 15)) > mix([90, 0], lambda x: nb_tail(x / 90, 1, 15))
+
+
+def test_safest_call():
+    P = np.array([[0.6, 0.25, 0.15], [0.2, 0.3, 0.5]])
+    ok, said = calls(P, np.array([1, 0]))
+    assert list(ok) == [True, False] and said == pytest.approx([0.85, 0.8])
 
 
 def test_bookmaker_odds_become_probabilities():

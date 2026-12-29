@@ -1,0 +1,52 @@
+"use strict";
+/* The sums behind every number on the page. Python has the same ones; tests/test_site.py checks that they agree. */
+const Maths = (() => {
+  const N = 11;
+  const pois = (k, l) => { let p = Math.exp(-l); for (let i = 1; i <= k; i++) p *= l / i; return p; };
+  const poisTail = (n, l) => { let s = 0; for (let k = 0; k < n; k++) s += pois(k, l); return Math.max(0, 1 - s); };
+
+  /* Chance of every scoreline. x = [home goals, away goals, home win chance, draw chance]. */
+  function matrix(x, rho) {
+    const [lh, la, ph, pd] = x, M = [], want = [ph, pd, 1 - ph - pd], got = [0, 0, 0];
+    const floor = Math.max(-0.9 / Math.max(lh, la, 1), lh * la > 1 ? -0.9 / (lh * la) : -0.9), r = Math.max(rho, floor);
+    const side = (i, j) => i > j ? 0 : i === j ? 1 : 2;
+    for (let i = 0; i < N; i++) {
+      M.push([]);
+      for (let j = 0; j < N; j++) {
+        let p = pois(i, lh) * pois(j, la);
+        if (i === 0 && j === 0) p *= 1 - lh * la * r;
+        if (i === 0 && j === 1) p *= 1 + lh * r;
+        if (i === 1 && j === 0) p *= 1 + la * r;
+        if (i === 1 && j === 1) p *= 1 - r;
+        M[i].push(p);
+        got[side(i, j)] += p;
+      }
+    }
+    return M.map((row, i) => row.map((p, j) => p * want[side(i, j)] / got[side(i, j)]));
+  }
+  const sum = (M, f) => { let s = 0; M.forEach((r, i) => r.forEach((p, j) => { if (f(i, j)) s += p; })); return s; };
+  function facts(M) {
+    const home = sum(M, (i, j) => i > j), draw = sum(M, (i, j) => i === j), away = sum(M, (i, j) => i < j);
+    const f = { home, draw, away, o15: sum(M, (i, j) => i + j > 1), o25: sum(M, (i, j) => i + j > 2), o35: sum(M, (i, j) => i + j > 3),
+      btts: sum(M, (i, j) => i && j), csh: sum(M, (i, j) => !j), csa: sum(M, (i, j) => !i), top: [0, 0], best: 0, score: [0, 0], scoreP: 0 };
+    f.pick = home >= draw && home >= away ? "home" : away >= draw ? "away" : "draw";
+    M.forEach((r, i) => r.forEach((p, j) => {
+      if (p > f.best) { f.best = p; f.top = [i, j]; }
+      if ((i > j ? "home" : i === j ? "draw" : "away") === f.pick && p > f.scoreP) { f.scoreP = p; f.score = [i, j]; }
+    }));
+    f.safe = home >= away ? "home" : "away";
+    f.safeP = Math.max(home, away) + draw;
+    return f;
+  }
+  /* Chance of n or more, negative binomial with mean mu and spread d. */
+  function nbTail(mu, n, d) {
+    mu = Math.max(mu, 1e-9);
+    let p = Math.pow(d / (d + mu), d), s = 0;
+    for (let k = 0; k < n; k++) { s += p; p *= (k + d) / (k + 1) * mu / (d + mu); }
+    return Math.max(0, 1 - s);
+  }
+  /* Average over a player's recent minutes, plus one imaginary part-match. */
+  const mix = (mins, spare, f) => { const x = [...mins, spare]; return x.reduce((s, m) => s + f(m), 0) / x.length; };
+  return { matrix, facts, sum, nbTail, poisTail, mix };
+})();
+if (typeof module !== "undefined") module.exports = Maths;

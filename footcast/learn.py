@@ -2,16 +2,18 @@
 
 Four goals models (goals or chance quality, long or short memory) each give a view of a match. This module adds
 Elo, recent form and rest, and trains a model on past predictions to turn all of that into expected goals.
-Everything goes through expected goals, so win/draw/loss, scorelines and totals always agree with each other.
+Two kinds of model share the job. One predicts each side's goals, which gives every scoreline. The other predicts
+win, draw or loss directly. Their result chances are averaged, and the scorelines are rescaled to match, so every
+number on the site agrees with every other.
 """
 import numpy as np
 import pandas as pd
-from sklearn.ensemble import HistGradientBoostingRegressor
+from sklearn.ensemble import HistGradientBoostingClassifier, HistGradientBoostingRegressor
 from sklearn.linear_model import PoissonRegressor
 from sklearn.pipeline import make_pipeline
 from sklearn.preprocessing import StandardScaler
 
-from .model import Config, chance_quality, fit
+from .model import Config, chance_quality, fit, matrix, summary
 
 VIEWS = {
     "gs": Config(half_life=500, ridge=4, goals=1.0),
@@ -105,8 +107,12 @@ def long(X):
     return pd.concat([side("h", "a", 1, 1.0), side("a", "h", -1, 0.0)])
 
 
+def result_features(X):
+    return np.c_[X[BASE], X[["elo", "form_h", "form_a"]], X.rest_h - X.rest_a, X.comp == "cl"]
+
+
 class Learner:
-    def __init__(self, kind="glm+gbm", alpha=0.01, half_life=900):
+    def __init__(self, kind="glm+gbm", alpha=0.01, half_life=1800):
         self.kind, self.alpha, self.half_life = kind, alpha, half_life
 
     def fit(self, X):
@@ -122,7 +128,17 @@ class Learner:
             g = HistGradientBoostingRegressor(loss="poisson", learning_rate=0.03, max_iter=150, max_leaf_nodes=6,
                                               min_samples_leaf=150, l2_regularization=20, random_state=0)
             self.parts.append(g.fit(L, y, sample_weight=w))
+        F = result_features(X)
+        res = np.where(X.hg > X.ag, 0, np.where(X.hg == X.ag, 1, 2))
+        self.direct = HistGradientBoostingClassifier(learning_rate=0.03, max_iter=120, max_leaf_nodes=6, min_samples_leaf=200,
+                                                     l2_regularization=30, random_state=0).fit(F, res)
         return self
+
+    def predict(self, X):
+        """Expected goals for each side, and the blended chances of home win, draw and away win."""
+        lh, la = self.rates(X)
+        goals = np.array([[s["home"], s["draw"], s["away"]] for s in (summary(matrix(a, b, RHO)) for a, b in zip(lh, la))])
+        return lh, la, (goals + self.direct.predict_proba(result_features(X))) / 2
 
     def rates(self, X):
         L = long(X)

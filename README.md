@@ -1,28 +1,35 @@
 # Footcast
 
-Predicts Premier League, La Liga and Champions League matches: win/draw/loss, every scoreline, goals, Premier League goalscorers, and where the season is heading.
+Predicts Premier League, La Liga and Champions League matches, in plain words or in full detail.
+
+- **Simple mode**: who should win, how sure it is, the safest call, and why
+- **Detailed mode**: every scoreline, goals, corners, cards, player chances, injuries, form and what each model thinks
+- **Ask**: "Will Haaland score 2 or more?", "Man United v Sunderland: 10 or more corners?"
+- **Table**: the rest of the season played out 20,000 times
 
 ## How it works
 
-1. **Data** (`footcast/data.py`): 27,000+ matches since 2018 from nine leagues, two second divisions included, plus the Champions League. Shots, shots on target and expected goals (xG) where they exist.
-2. **Goals model** (`footcast/model.py`): a Dixon-Coles model gives every club an attack and defence strength. It is fitted four ways: on goals or on chance quality, with a long or short memory.
-3. **Learning layer** (`footcast/learn.py`): a Poisson regression and gradient-boosted trees learn how to combine those four views with Elo, form and rest days.
-4. **Site** (`site/`): plain HTML, CSS and JavaScript reading one `data.json`. No server.
+1. **Data** (`footcast/data.py`): 40,000+ matches. The big five leagues go back to 2011 with shots, and Premier League matches have expected goals (xG) and full player stats.
+2. **Goals model** (`footcast/model.py`): a Dixon-Coles model gives every club an attack and defence strength, fitted four ways: on goals or on chance quality, with a long or short memory.
+3. **Learning layer** (`footcast/learn.py`): one model learns to predict goals from those four views plus Elo, form and rest. A second learns to predict the result directly. The final answer is the average.
+4. **Questions** (`footcast/props.py`): player and team counts, adjusted for opponent and minutes played.
+5. **Site** (`site/`): plain HTML, CSS and JavaScript reading one `data.json`. No server.
 
 ## How good is it
 
-Tested on 2,244 matches from August 2024 to 27 December 2026. Each was predicted only from what was known before that week, and none was used to choose the model.
+Tested on 2,244 matches from August 2024 to 27 December 2026, each predicted only from what was known before that week. Settings were chosen on earlier seasons.
 
 | Method | Right result | Log loss (lower is better) |
 |---|---|---|
-| **Footcast** | **53.4%** | **0.979** |
+| **Footcast** | **53.4%** | **0.977** |
 | Goals model alone | 52.6% | 0.980 |
-| Elo ratings | 52.6% | 0.985 |
-| Same guess every match | 44.9% | 1.066 |
+| Elo ratings | 52.8% | 0.985 |
+| Always guess a home win | 44.9% | 1.066 |
 
-When it was at least 70% sure (244 matches), it was right 82% of the time. The lead over the goals model alone is small enough to be luck (95% interval for the log loss gain: -0.003 to +0.004).
-
-It has not been compared with bookmakers yet. `footcast/odds.py` does that on the same matches, and runs with every update wherever football-data.co.uk can be reached.
+- **Safest call** (a team wins or draws): right 78% of the time, and 83% when it was at least 75% sure (1,268 matches).
+- **Player and team questions** rated 75% or higher came true 83% of the time this season (2,384 questions). Player settings were tuned on last season.
+- The lead over the goals model alone could still be luck (95% interval for the log loss gain: -0.002 to +0.007).
+- Not compared with bookmakers yet. `footcast/odds.py` does that with every update wherever football-data.co.uk can be reached.
 
 ## Run it
 
@@ -50,8 +57,10 @@ git push -u origin main
 ## Known gaps
 
 - This season's Champions League data only has matches involving English clubs.
-- Goalscorers are Premier League only.
-- No injuries or line-ups in the match model. Injuries do count in the goalscorer chances.
+- Player questions cover Premier League clubs only. Corners, cards and fouls cover the Premier League and La Liga.
+- Injuries count in player chances but not in the win chance. The site says so when a key player is out.
+- Counts run a few points low this season, as shots and cards are up across the league. The Accuracy page shows by how much.
+- Total shots were left out: the numbers weren't good enough.
 - La Liga table ties use goal difference, not head-to-head.
 
 ## Data credits
