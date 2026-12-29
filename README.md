@@ -13,7 +13,7 @@ Predicts Premier League, La Liga and Champions League matches, in plain words or
 
 1. **Data** (`footcast/data.py`): 40,000+ matches. The big five leagues go back to 2011 with shots, and Premier League matches have expected goals (xG) and full player stats.
 2. **Goals model** (`footcast/model.py`): a Dixon-Coles model gives every club an attack and defence strength, fitted four ways: on goals or on chance quality, with a long or short memory.
-3. **Learning layer** (`footcast/learn.py`): one model learns to predict goals from those four views plus Elo, form and rest. A second learns to predict the result directly. The final answer is the average.
+3. **Learning layer** (`footcast/learn.py`): one model learns to predict goals from those four views plus Elo, form, corners and rest. A second learns to predict the result directly. The final answer is the average.
 4. **Team news** (`footcast/lineups.py`): missing regulars tilt the win chance. Every factor tested, including past meetings, is in `research/README.md`.
 5. **Questions** (`footcast/props.py`): player and team counts, adjusted for opponent and minutes played.
 6. **Site** (`site/`): plain HTML, CSS and JavaScript reading one `data.json`. No server.
@@ -22,18 +22,27 @@ Predicts Premier League, La Liga and Champions League matches, in plain words or
 
 Tested on 2,244 matches from August 2024 to 27 December 2026, each predicted only from what was known before that week. Settings were chosen on earlier seasons.
 
-| Method | Right result | Log loss (lower is better) |
+| Method | Win, draw or loss right | Log loss (lower is better) |
 |---|---|---|
-| **Footcast** | **53.4%** | **0.977** |
+| **Footcast** | **52.9%** | **0.977** |
 | Goals model alone | 52.6% | 0.980 |
 | Elo ratings | 52.8% | 0.985 |
 | Always guess a home win | 44.9% | 1.066 |
 
-- **Safest call** (a team wins or draws): right 78% of the time, and 83% when it was at least 75% sure (1,268 matches).
-- By competition: Premier League 50% exact and 77% safest call, La Liga 54% and 79%, Champions League 59% and 75%.
-- **Player and team questions** rated 75% or higher came true 83% of the time this season (2,384 questions). Player settings were tuned on last season.
-- The lead over the goals model alone could still be luck (95% interval for the log loss gain: -0.002 to +0.007).
-- Not compared with bookmakers yet. `footcast/odds.py` does that with every update wherever football-data.co.uk can be reached.
+| | Result right | Exact score right | Safest call (win or draw) |
+|---|---|---|---|
+| Premier League | 49% | 12% | 76% |
+| La Liga | 53% | 16% | 78% |
+| Champions League | 60% | 8% | 76% |
+
+- When it gave a team 70% or more, that team won 80% of the time (310 matches).
+- Player and match questions rated 75% or higher came true about 83% of the time this season.
+- The lead over the goals model alone could still be luck (95% interval for the log loss gain: -0.002 to +0.008).
+- For scale, published studies put bookmakers at about 52% to 55%.
+
+## Betting odds
+
+`footcast/odds.py` reads average prices from football-data.co.uk. It shows favourites and underdogs, scores the bookmakers on the same matches, and works out how much weight the market deserves. The market only joins the final answer if the blend beats Footcast on seasons it was not tuned on. Until the site can be reached, `data/odds_seed.json` holds a hand-collected set for one round, for display only.
 
 ## Run it
 

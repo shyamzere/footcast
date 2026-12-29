@@ -19,6 +19,10 @@ Football match predictor. Python trains the model and writes `site/data.json`; t
 - Before adding a factor, test it the way `research/` does and add a row to the table there, even if it fails.
 - For line-ups use who started, never who played: substitutes leak the result.
 
+- The odds blend turns itself on only when it wins on seasons it was not tuned on. Do not force it.
+- Never word an odds move as an accusation of match-fixing.
+- Simple mode shows two accuracy numbers only: result right, exact score right. Keep it that way.
+
 ## Adding a sport (UFC is planned)
 - The match engine here is football only. Give a new sport its own package (`footcast/ufc/`) with its own data, model, evaluation and JSON file, and its own page that reuses `style.css`.
 - Keep the same standards: walk-forward testing, a held-out exam, an honest Accuracy page, and a ledger of predictions made beforehand.

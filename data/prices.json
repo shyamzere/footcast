@@ -1,0 +1,92 @@
+{
+"en.1|aston villa|liverpool": {
+"date": "2026-12-30",
+"first": [
+0.358,
+0.2358,
+0.4062
+],
+"source": "BetRivers, 27 Dec"
+},
+"en.1|coventry city|brentford": {
+"date": "2026-12-30",
+"first": [
+0.2495,
+0.2371,
+0.5134
+],
+"source": "BetRivers, 27 Dec"
+},
+"en.1|crystal palace|bournemouth": {
+"date": "2026-12-30",
+"first": [
+0.2605,
+0.2504,
+0.4891
+],
+"source": "BetRivers, 27 Dec"
+},
+"en.1|everton|manchester city": {
+"date": "2026-12-29",
+"first": [
+0.2082,
+0.228,
+0.5637
+],
+"source": "BetRivers, 27 Dec"
+},
+"en.1|fulham|arsenal": {
+"date": "2026-12-30",
+"first": [
+0.1557,
+0.2111,
+0.6332
+],
+"source": "BetRivers, 27 Dec"
+},
+"en.1|hull city|leeds united": {
+"date": "2026-12-29",
+"first": [
+0.2113,
+0.2605,
+0.5282
+],
+"source": "BetRivers, 27 Dec"
+},
+"en.1|ipswich town|chelsea": {
+"date": "2026-12-30",
+"first": [
+0.2182,
+0.2233,
+0.5586
+],
+"source": "BetRivers, 27 Dec"
+},
+"en.1|manchester united|sunderland": {
+"date": "2026-12-30",
+"first": [
+0.5737,
+0.241,
+0.1853
+],
+"source": "BetRivers, 27 Dec"
+},
+"en.1|newcastle united|nottingham forest": {
+"date": "2026-12-30",
+"first": [
+0.4651,
+0.2546,
+0.2804
+],
+"source": "BetRivers, 27 Dec"
+},
+"en.1|tottenham hotspur|brighton hove albion": {
+"date": "2026-12-29",
+"first": [
+0.3518,
+0.2688,
+0.3794
+],
+"source": "BetRivers, 27 Dec"
+}
+}

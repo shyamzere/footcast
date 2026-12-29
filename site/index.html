@@ -34,6 +34,7 @@
     </div>
   </section>
   <section class="wrap sec" id="plain"></section>
+  <section class="wrap sec" id="marketbox"><h2>What the betting market says</h2><div id="marketview"></div></section>
   <section class="band" id="newsbox"><div class="wrap sec">
     <h2>Who's missing?</h2><p class="note" id="newsnote"></p>
     <div id="newslist" class="two"></div>
@@ -50,7 +51,8 @@
   </div></section>
   <section class="wrap sec only-d" id="playerbox"><h2>Players</h2><p class="note" id="playernote"></p><div class="scroll"><table class="data" id="players"></table></div></section>
   <section class="band"><div class="wrap sec">
-    <h2>Next matches</h2><p class="note" id="fixnote"></p>
+    <div id="surebox"><h2>Surest picks coming up</h2><p class="note" id="surenote"></p><div id="sure" class="fixtures"></div></div>
+    <h2 class="gap">Next matches</h2><p class="note" id="fixnote"></p>
     <div id="fixtures" class="fixtures"></div>
     <button type="button" id="more" class="go">Show more</button>
   </div></section>
@@ -85,11 +87,11 @@
   <section class="band only-d"><div class="wrap sec">
     <div class="two"><div><h3>Results in all competitions: said against happened</h3><div id="calib"></div></div>
     <div><h3>Questions this season: said against happened</h3><div id="calib2"></div></div></div>
-    <div class="two gap"><div><h3>Compared with simpler methods, all competitions</h3><div id="versus"></div><p class="note" id="market"></p></div>
+    <div class="two gap"><div><h3>Win, draw or loss right, all competitions</h3><div id="versus"></div><p class="note" id="market"></p></div>
     <div><h3>By type of question, this season</h3><div id="kinds"></div></div></div>
   </div></section>
-  <section class="wrap sec"><h2>What it looks at</h2><p class="note">A factor only counts if it makes predictions better on matches the model hasn't seen.</p><div id="factors" class="factors"></div></section>
-  <section class="band"><div class="wrap sec"><h2>Latest results against what it said beforehand</h2><div id="recent" class="fixtures"></div></div></section>
+  <section class="wrap sec only-d"><h2>What it looks at</h2><p class="note">A factor only counts if it makes predictions better on matches the model hasn't seen.</p><div id="factors" class="factors"></div></section>
+  <section class="band"><div class="wrap sec"><h2>Latest results: was it right?</h2><div id="recent" class="fixtures"></div></div></section>
 </div>
 
 <footer class="wrap">

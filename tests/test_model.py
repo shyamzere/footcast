@@ -10,7 +10,7 @@ from footcast.evaluate import calls
 from footcast.lineups import tilt
 from footcast.model import Config, adjust, fit, matrix, summary
 from footcast.names import club
-from footcast.odds import parse
+from footcast.odds import blend, coming, compare, fair, parse
 from footcast.props import mix, nb_tail, scoring_shares
 
 
@@ -38,7 +38,7 @@ def fake_league(seed=0):
                     rows.append((pd.Timestamp("2025-01-01") + pd.Timedelta(days=rnd * 60 + i), "en.1", 2025, h, a,
                                  rng.poisson(np.exp(0.4 + skill[h] - skill[a])), rng.poisson(np.exp(0.1 + skill[a] - skill[h]))))
     m = pd.DataFrame(rows, columns=["date", "comp", "season", "home", "away", "hg", "ag"])
-    for c in ("hs", "as_", "hst", "ast", "hxg", "axg"):
+    for c in ("hs", "as_", "hst", "ast", "hc", "ac", "hxg", "axg"):
         m[c] = np.nan
     return m, skill
 
@@ -144,3 +144,34 @@ def test_missing_players_tilt_the_right_way():
     assert tilt(p, 0) == pytest.approx(p)
     hurt = tilt(p, -0.3)  # the home side is missing more
     assert hurt[0] < 0.5 and hurt[2] > 0.2 and hurt.sum() == pytest.approx(1)
+
+
+def test_coming_odds_skip_played_matches_and_bad_rows():
+    text = ("Div,Date,Time,HomeTeam,AwayTeam,AvgH,AvgD,AvgA\nE0,30/12/2026,19:30,Fulham,Arsenal,6.1,4.5,1.5\nE0,26/12/2026,15:00,Everton,Sunderland,1.85,3.43,4.3\n"
+            "E0,30/12/2026,19:30,Hull,Leeds,0,0,0\nD1,30/12/2026,19:30,Mainz,Koln,2,3,4\nE0,bad,19:30,Hull,Leeds,2,3,4\n")
+    got = coming(text, pd.Timestamp("2026-12-29").date())
+    assert list(got) == [("en.1", "fulham", "arsenal")]
+    assert got[("en.1", "fulham", "arsenal")][0].sum() == pytest.approx(1)
+
+
+def test_blend_sits_between_the_two_opinions():
+    p, q = np.array([[0.5, 0.3, 0.2]]), np.array([[0.7, 0.2, 0.1]])
+    assert blend(p, q, 0) == pytest.approx(p) and blend(p, q, 1) == pytest.approx(q)
+    assert 0.5 < blend(p, q, 0.5)[0, 0] < 0.7
+    with pytest.raises(ValueError):
+        fair(1.01, 1.01, 1.01)
+
+
+def test_market_comparison_finds_the_better_source():
+    """Made-up seasons where the market knows the truth and we only half know it."""
+    rng = np.random.default_rng(1)
+    n = 3000
+    truth = rng.dirichlet([4, 2.5, 3], n)
+    ours = (truth + rng.dirichlet([4, 2.5, 3], n)) / 2
+    y = np.array([rng.choice(3, p=t) for t in truth])
+    V = pd.DataFrame(dict(comp="en.1", season=np.repeat([2024, 2025, 2026], n // 3), home=[f"h{i}" for i in range(n)], away="a",
+                          ph=ours[:, 0], pd=ours[:, 1], pa=ours[:, 2], hg=(y == 0) * 1, ag=(y == 2) * 1))
+    o = {("en.1", s, h, "a"): t for s, h, t in zip(V.season, V.home, truth)}
+    r = compare(V, o, o)
+    assert r["bookmakers"]["logloss"] < r["footcast"]["logloss"] and r["weight"] > 0.8
+    assert r["tested"]["blend"]["logloss"] < r["tested"]["footcast"]["logloss"]

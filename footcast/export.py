@@ -10,12 +10,13 @@ import pandas as pd
 from . import lineups, odds, props
 from .data import OLB, TEAM_STATS, current_season, get, load, team_stats
 from .evaluate import calls, report, save
-from .learn import BASE, COMPS, RHO, VIEWS, Learner, build, history_rows, rates_row, result_features
+from .learn import BASE, COMPS, EXTRA, RHO, VIEWS, Learner, build, history_rows, rates_row, result_features
 from .model import fit, matrix, summary
 from .names import club, display
 
 ROOT = Path(__file__).resolve().parent.parent
 LEDGER = ROOT / "data" / "ledger.json"
+PRICES = ROOT / "data" / "prices.json"
 SITE = ROOT / "site" / "data.json"
 SHOW = {"en.1": "Premier League", "es.1": "La Liga", "cl": "Champions League"}
 SIMS = 20000
@@ -28,12 +29,12 @@ def features(fits, H, today, rows):
         r = rates_row(fits, comp, h, a)
         if r is None:
             continue
-        elo, fh, fa, rh, ra = H.features(day or today, h, a)
+        elo, fh, fa, rh, ra, corners = H.features(day or today, h, a)
         if day is None or (day - today).days > 10:
             rh = ra = 7
-        out.append([*r, elo, fh, fa, rh, ra, comp])
+        out.append([*r, elo, fh, fa, rh, ra, corners, comp])
         keep.append((comp, h, a))
-    return keep, pd.DataFrame(out, columns=[*BASE, "elo", "form_h", "form_a", "rest_h", "rest_a", "comp"])
+    return keep, pd.DataFrame(out, columns=[*BASE, *EXTRA, "comp"])
 
 
 def pack(lh, la, p):
@@ -216,12 +217,26 @@ def main():
     keep, D = features(fits, H, T, rows)
     lh, la, P = learner.predict(D)
     direct = learner.direct.predict_proba(result_features(D))
+    prices = odds.market(today)
+    # the market only changes our answer once the blend has beaten us on seasons it was not tuned on
+    book = res.get("bookmakers", {})
+    trial = book.get("tested")
+    weight = book["weight"] if trial and trial["blend"]["logloss"] < trial["footcast"]["logloss"] else 0.0
+    log = json.loads(PRICES.read_text("utf-8")) if PRICES.exists() else {}
     rate, fixtures, kick = {}, [], {(r.comp, r.home, r.away): r.kickoff for r in f.itertuples()}
     for i, k in enumerate(keep):
+        q = prices.get(k)
+        if q is not None:
+            if weight:
+                P[i] = odds.blend(P[i], q[0], weight)
+            seen = log.setdefault("|".join(k), dict(date=q[1], first=[round(float(z), 4) for z in q[0]], source=q[2]))
+            moved = max(float(z) - y for z, y in zip(q[0], seen["first"])) if seen["source"] == q[2] else 0.0
         rate[k] = level(lh[i], la[i], P[i])
         views = [[round(float(z), 3) for z in v] for v in (wdl(np.exp(D.gs_h[i]), np.exp(D.gs_a[i])), wdl(np.exp(D.qs_h[i]), np.exp(D.qs_a[i])), direct[i])]
         fixtures.append(dict(comp=k[0], home=k[1], away=k[2], kickoff=kick[k], p=pack(lh[i], la[i], P[i]), views=views,
-                             rest=[int(D.rest_h[i]), int(D.rest_a[i])] if (pd.Timestamp(kick[k][:10]) - T).days <= 10 else None))
+                             rest=[int(D.rest_h[i]), int(D.rest_a[i])] if (pd.Timestamp(kick[k][:10]) - T).days <= 10 else None,
+                             **({"market": [round(float(z), 4) for z in q[0]], "source": q[2], "moved": round(moved, 3)} if q is not None else {})))
+    PRICES.write_text(json.dumps({k: v for k, v in log.items() if v["date"] >= today.isoformat()}, indent=0, sort_keys=True, ensure_ascii=False), "utf-8")
 
     # every possible pairing, so the site can predict any match without a server
     pairs, clubs = {}, {}
@@ -269,7 +284,7 @@ def main():
         updated=clock.strftime("%Y-%m-%dT%H:%MZ"), rho=RHO, season=f"{now}-{str(now + 1)[2:]}",
         data_to={c: str(m.date[(m.comp == c) & (m.season == now)].max().date()) for c in SHOW}, comps=SHOW,
         names={c: display(c) for c in sorted(set(sum(clubs.values(), [])))}, clubs=clubs, pairs=pairs, fixtures=fixtures,
-        tables=tables, evaluation=res, asked=asked, people=people, team=team, news=news,
+        tables=tables, evaluation=res, asked=asked, people=people, team=team, news=news, market_weight=round(weight, 3),
         params=dict(player={k: v[1:] for k, v in props.PARAMS.items()}, team={k: v[2:] for k, v in props.TEAM_PARAMS.items()},
                     spare=props.SPARE_MINUTES, avg=round(float((en.lh.mean() + en.la.mean()) / 2), 3), order=list(props.COUNTS)),
         facts=club_facts(m, fits, H, clubs, now, today), form=form_list(m, clubs, now), results=results(m, clubs, now),

@@ -25,18 +25,18 @@ COMPS = ["cl", "de.1", "en.1", "es.1", "fr.1", "it.1"]
 
 
 class History:
-    """Elo, form and rest, updated match by match so nothing leaks from the future."""
+    """Elo, form, corner control and rest, updated match by match so nothing leaks from the future."""
 
     def __init__(self):
-        self.elo, self.form, self.last = {}, {}, {}
+        self.elo, self.form, self.last, self.corners = {}, {}, {}, {}
 
     def features(self, day, h, a):
         e = lambda t: self.elo.get(t, 1450.0)
         f = lambda t: self.form.get(t, 0.0)
         r = lambda t: min((day - self.last[t]).days, 14) if t in self.last else 14
-        return (e(h) - e(a)) / 400, f(h), f(a), r(h), r(a)
+        return (e(h) - e(a)) / 400, f(h), f(a), r(h), r(a), self.corners.get(h, 0.0) - self.corners.get(a, 0.0)
 
-    def update(self, day, h, a, hg, ag, qh, qa):
+    def update(self, day, h, a, hg, ag, qh, qa, corners=None):
         eh, ea = self.elo.get(h, 1450.0), self.elo.get(a, 1450.0)
         exp = 1 / (1 + 10 ** (-(eh + 65 - ea) / 400))
         res = 1.0 if hg > ag else 0.5 if hg == ag else 0.0
@@ -46,10 +46,16 @@ class History:
         sur = (qh - qa) - 3 * (exp - 0.5)
         self.form[h] = 0.8 * self.form.get(h, 0.0) + 0.2 * sur
         self.form[a] = 0.8 * self.form.get(a, 0.0) - 0.2 * sur
+        # who wins the corner count, adjusted for the opponent: a sign of territory that goals and shots miss
+        if corners is not None:
+            miss = corners - 1.0 - (self.corners.get(h, 0.0) - self.corners.get(a, 0.0))
+            self.corners[h] = self.corners.get(h, 0.0) + 0.05 * miss
+            self.corners[a] = self.corners.get(a, 0.0) - 0.05 * miss
         self.last[h] = self.last[a] = day
 
 
 RHO = -0.055  # chosen on 2022-23 and 2023-24
+EXTRA = ["elo", "form_h", "form_a", "rest_h", "rest_a", "corners"]
 BASE = [f"{v}_{s}" for v in VIEWS for s in ("h", "a")]
 
 
@@ -70,8 +76,8 @@ def history_rows(m):
     H, out = History(), {}
     for r, x, z in zip(m.itertuples(), qh, qa):
         out[r.Index] = H.features(r.date, r.home, r.away)
-        H.update(r.date, r.home, r.away, r.hg, r.ag, x, z)
-    return pd.DataFrame.from_dict(out, orient="index", columns=["elo", "form_h", "form_a", "rest_h", "rest_a"]), H
+        H.update(r.date, r.home, r.away, r.hg, r.ag, x, z, r.hc - r.ac if r.hc == r.hc and r.ac == r.ac else None)
+    return pd.DataFrame.from_dict(out, orient="index", columns=EXTRA), H
 
 
 def build(m, start, end=None):
@@ -98,7 +104,7 @@ def long(X):
         d = pd.DataFrame(index=X.index)
         for v in VIEWS:
             d[f"{v}_us"], d[f"{v}_them"] = X[f"{v}_{us}"], X[f"{v}_{them}"]
-        d["elo"] = sign * X.elo
+        d["elo"], d["corners"] = sign * X.elo, sign * X.corners
         d["form_us"], d["form_them"] = X[f"form_{us}"], X[f"form_{them}"]
         d["rest"] = (X[f"rest_{us}"] - X[f"rest_{them}"]).clip(-5, 5)
         d["home"] = is_home
@@ -108,7 +114,7 @@ def long(X):
 
 
 def result_features(X):
-    return np.c_[X[BASE], X[["elo", "form_h", "form_a"]], X.rest_h - X.rest_a, X.comp == "cl"]
+    return np.c_[X[BASE], X[["elo", "form_h", "form_a", "corners"]], X.rest_h - X.rest_a, X.comp == "cl"]
 
 
 class Learner:

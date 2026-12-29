@@ -119,10 +119,10 @@ def _shots(now):
             for r in csv.DictReader(io.StringIO(text)):
                 if not r.get("FTHG"):
                     continue
-                num = [float(r[k]) if r.get(k) else np.nan for k in ("HS", "AS", "HST", "AST")]
+                num = [float(r[k]) if r.get(k) else np.nan for k in ("HS", "AS", "HST", "AST", "HC", "AC")]
                 out.append((r["Date"], lg, y, club(r["HomeTeam"]), club(r["AwayTeam"]),
                             int(float(r["FTHG"])), int(float(r["FTAG"])), *num))
-    return pd.DataFrame(out, columns=["date", "comp", "season", "home", "away", "hg", "ag", "hs", "as_", "hst", "ast"])
+    return pd.DataFrame(out, columns=["date", "comp", "season", "home", "away", "hg", "ag", "hs", "as_", "hst", "ast", "hc", "ac"])
 
 
 OLB = "olbauday/FPL-Core-Insights/main/data/"

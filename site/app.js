@@ -189,8 +189,31 @@
         const l = why.filter(r => (r.who === (f.home >= f.away ? "home" : "away")) === lead).slice(0, d ? 6 : 3);
         return l.length ? [el("h2", {}, `Why ${who}${lead ? "" : " could do it"}`), el("ul", { class: "why" }, l.map(r => el("li", {}, r.text)))] : [];
       }))));
+    drawMarket(fx, f);
     drawNews();
     if (d) detail(comp, home, away, x, M, f, fx);
+  }
+  function drawMarket(fx, f) {
+    const box = $("marketview"), { comp, home, away } = S;
+    if (!fx || !fx.market) {
+      fill(box, el("p", { class: "note" }, comp === "cl" ? "Free odds cover the Premier League and La Liga only." : "No odds for this match yet. They usually appear a few days before kick-off."));
+      return;
+    }
+    const m = fx.market, up = m[0] >= m[2], fav = up ? home : away, dog = up ? away : home, pf = Math.max(m[0], m[2]), pd = Math.min(m[0], m[2]), ours = [f.home, f.draw, f.away];
+    const gap = Math.abs(m[0] - f.home) > Math.abs(m[2] - f.away) ? [home, m[0] - f.home] : [away, m[2] - f.away], close = pf - pd < 0.06, two = (n, p) => el("div", {}, el("p", {}, el("small", {}, n)), el("p", { class: "t" }, p));
+    const bars = q => el("div", { class: "mini", role: "img", "aria-label": `Home ${pct(q[0])}, draw ${pct(q[1])}, away ${pct(q[2])}` }, q.map(p => el("span", { css: { flex: `${p} 1 0` } }, pct(p))));
+    fill(box, el("div", { class: "mk" }, two(close ? "Slight favourites" : "Favourites", `${name(fav)}, ${pct(pf)}`), two("Underdogs", `${name(dog)}, ${pct(pd)}`)),
+      el("div", { class: "pair" }, el("span", {}, "Betting market"), bars(m), el("span", {}, "Footcast"), bars(ours)),
+      el("p", { class: "note gap2" }, Math.abs(gap[1]) >= 0.1 ? `They disagree about ${name(gap[0])}: the market gives them ${pct(Math.abs(gap[1]))} ${gap[1] > 0 ? "more" : "less"}. That's usually team news one side knows and the other doesn't, so check who's playing.` : "They broadly agree."),
+      fx.moved >= 0.06 ? el("p", { class: "note" }, `The odds have moved by ${pct(fx.moved)} since they were first seen. Big moves are nearly always injuries or line-ups. Very rarely they are something worse, so treat this match with extra care.`) : null,
+      el("p", { class: "note" }, `Odds from ${fx.source}, turned into chances with the bookmaker's cut taken out. ${D.market_weight ? `They count for ${pct(D.market_weight)} of the Footcast answer.` : "They don't change the Footcast answer yet."}`));
+  }
+  function drawSure() {
+    const soon = upcoming(S.comp).filter(f => (new Date(f.kickoff.slice(0, 10)) - Date.now()) / 864e5 < (S.comp === "cl" ? 40 : 10)).map(f => [Math.max(f.p[2], 1 - f.p[2] - f.p[3]), f]).filter(z => z[0] >= 0.6).sort((a, b) => b[0] - a[0]).slice(0, 4);
+    $("surebox").hidden = !soon.length;
+    const t = D.evaluation.by_comp[S.comp].tiers.find(z => z.over === 0.6);
+    $("surenote").textContent = `When it gave a team 60% or more, that team won ${pct(t.hit)} of the time (${t.n} ${D.comps[S.comp]} matches).`;
+    $("sure").replaceChildren(...soon.map(([, f]) => fxRow(f, null, () => { S.home = f.home; S.away = f.away; drawPick(); scrollTo({ top: 0, behavior: "smooth" }); })));
   }
   function drawNews() {
     const { comp, home, away } = S, on = comp === "en.1";
@@ -236,11 +259,12 @@
   }
 
   function fxRow(f, result, onclick) {
+    const won = f.score ? (o => (f.score[0] > f.score[1] ? o.home : f.score[0] === f.score[1] ? o.draw : o.away) === Math.max(o.home, o.draw, o.away))(Maths.facts(Maths.matrix(f.p, D.rho))) : null;
     const s = Maths.facts(Maths.matrix(f.p, D.rho)), d = S.mode === "detailed", top = Math.max(s.home, s.away);
     const said = d ? `${pct(s.home)} / ${pct(s.draw)} / ${pct(s.away)}` : `${sayWin(s, f.home, f.away)}, ${pct(top)}`;
     return el(onclick ? "button" : "div", { class: "fx", ...(onclick ? { type: "button", onclick } : {}) },
       el("span", { class: "t" }, el("span", {}, `${name(f.home)} v ${name(f.away)}`), el("em", {}, result || `${s.score[0]}\u2013${s.score[1]}`)), split("mini", s),
-      el("span", { class: "m" }, el("span", {}, result ? `Said: ${said}` : said), el("span", {}, when(f.kickoff || f.date))));
+      el("span", { class: "m" }, el("span", {}, result ? el("strong", { class: won ? "yes" : "no" }, won ? "Right" : "Wrong") : null, result ? ` Picked ${name(s.home >= s.away ? f.home : f.away)}${d ? ` (${said})` : `, ${pct(top)}`}` : said), el("span", {}, when(f.kickoff || f.date))));
   }
   function drawFixtures() {
     const list = upcoming(S.comp);
@@ -367,18 +391,28 @@
       d ? [el("td", {}, String(r.played)), el("td", {}, (r.gd > 0 ? "+" : "") + r.gd)] : null, el("td", {}, String(r.pts)), el("td", {}, String(Math.round(r.proj))), tint(r.title, "s"), tint(r.top, "s"), tint(r.down, "d")))));
   }
   function drawProof() {
-    const e = D.evaluation, q = D.asked, c = e.by_comp[S.comp], L = D.comps[S.comp], n = (p, text) => el("div", {}, el("div", { class: "big" }, pct(p)), el("p", {}, text));
-    fill($("proof"), el("div", { class: "nums" }, n(c.safe, `of safest calls came true (a team wins or draws), over ${c.n.toLocaleString()} ${L} matches`), n(c.sure, `of safest calls came true when it was at least 75% sure (${c.sure_n.toLocaleString()} matches)`), n(c.hit, `of matches had the exact result right: win, draw or loss. Always guessing a home win gets ${pct(c.home)}`)),
-      el("p", { class: "lead" }, `These are ${L} matches since August ${e.seasons[0]}. Every one was predicted using only what was known before that week.`),
-      S.comp === "en.1" ? el("p", { class: "lead" }, `Player and match questions it rated 75% or higher came true ${pct(q.yes75)} of the time this season (${q.yes75_n.toLocaleString()} questions, including some on La Liga matches).`) : null,
-      el("p", { class: "lead" }, "Nobody can call 75% of exact results. Football has too much luck in it: one deflection can turn a win into a draw. So look at how sure it is."),
-      D.live ? el("p", { class: "lead" }, `Since going live, across all competitions: ${D.live.hit} of ${D.live.n} exact results and ${D.live.safe} of ${D.live.n} safest calls.`) : null);
-    const T = [["Counts", [["Goals scored and conceded", "Adjusted for the opponent, recent games count more"], ["Chances created", "Shots, shots on target and expected goals"], ["Home or away", "Home sides score about 20% more"], ["Long-term strength", "An Elo rating, like chess"], ["Recent form", "Compared with what was expected"], ["Rest days", "And how strong each league is"], ["Who starts", "Premier League, when you mark who's missing"]]],
-      ["Tested, didn't help", [["Last time they met", "Winners of the last meeting won the next 46.4%. The model already expected 46.2%"], ["Bogey teams", "Unbeaten in the last 5 or 6: won 56.5%, expected 55.6%. Too close to call it real"], ["Injury news a day early", "Line-ups work, guesses don't yet"], ["Referee", "No lasting home bias found"], ["Squad value", "Results already show it"], ["Winter, weekends, promoted clubs", "No difference"], ["Nothing left to play for", "Too few matches to be sure"]]],
-      ["Not tested yet", [["Weather", "No data source reached so far"], ["New managers", "No reliable free list found"], ["Travel", "Mostly covered by home and away"]]]];
+    const e = D.evaluation, q = D.asked, c = e.by_comp[S.comp], L = D.comps[S.comp];
+    const tier = c.tiers.find(z => z.over === 0.7);
+    const more = S.mode === "detailed", ten = p => { const k = Math.round(p * 10); return k === Math.round(p * 1000) / 100 ? k : `about ${k}`; };
+    const rw = (title, p, text) => el("div", { class: "rw" }, el("h3", {}, title), el("div", { class: "rwbar", role: "img", "aria-label": `Right ${pct(p)}, wrong ${pct(1 - p)}` },
+      el("span", { css: { flex: `${p} 1 0` } }, `Right ${pct(p)}`), el("span", { css: { flex: `${1 - p} 1 0` } }, `Wrong ${100 - Math.round(p * 100)}%`)), el("p", { class: "note" }, text));
+    fill($("proof"), rw("The result: win, draw or loss", c.hit, `It gets ${ten(c.hit)} in every 10 ${L} matches right. For comparison, studies put bookmakers at about 52% to 55%.`),
+      rw("The exact score", c.score_top1, "Like calling 2\u20131 and it finishes 2\u20131. Very hard for anyone."),
+      more ? [el("p", { class: "lead" }, `Tested on ${c.n.toLocaleString()} ${L} matches since August ${e.seasons[0]}, each predicted using only what was known before that week. Always guessing a home win gets ${pct(c.home)}.`),
+        el("h3", {}, "The surer it is, the more often it's right"), el("div", { class: "bars" }, c.tiers.map(z => bar(`Gave a team ${pct(z.over)}+ (${z.n})`, z.hit))),
+        el("p", { class: "lead" }, `Safest call is an easier question: will a team win or draw? That came true ${pct(c.safe)} of the time, because two of the three results count as right.`),
+        el("p", { class: "lead" }, "It almost never picks a draw, because a draw is rarely the single likeliest result, even though about one match in four ends level."),
+        S.comp === "en.1" ? el("p", { class: "lead" }, `Player and match questions it rated 75% or higher came true ${pct(q.yes75)} of the time this season (${q.yes75_n.toLocaleString()} questions, including some on La Liga matches).`) : null] : null,
+      D.live ? el("p", { class: "lead" }, `Since going live, across all competitions: ${D.live.hit} of ${D.live.n} results right.`) : null);
+    const T = [["Counts", [["Goals scored and conceded", "Adjusted for the opponent, recent games count more"], ["Chances created", "Shots, shots on target and expected goals"], ["Home or away", "Home sides score about 20% more"], ["Long-term strength", "An Elo rating, like chess"], ["Recent form", "Compared with what was expected"], ["Corners", "Who usually wins the corner count. A sign of pressure that goals and shots miss"], ["Rest days", "And how strong each league is"], ["Who starts", "Premier League, when you mark who's missing"]]],
+      ["Tested, didn't help", [["Last time they met", "Winners of the last meeting won the next 46.4%. The model already expected 46.2%"], ["Bogey teams", "Unbeaten in the last 5 or 6: won 56.5%, expected 55.6%. Too close to call it real"], ["Injury news a day early", "Line-ups work, guesses don't yet"], ["Referee", "No lasting home bias found"], ["Squad value", "Results already show it"], ["New managers", "Published studies find the bounce is mostly luck evening out"], ["Half-time scores and red cards", "No clear gain"], ["Winter, weekends, promoted clubs", "No difference"], ["Nothing left to play for", "Too few matches to be sure"]]],
+      ["Watching", [["Betting odds", "Shown beside each prediction. They join it only once tested on past seasons"], ["Match-fixing", "Monitors flag about 1 football match in 320, mostly outside the top leagues. It can\u2019t be predicted, so big odds moves get a warning instead"], ["Weather", "No data source reached so far"], ["Travel", "Mostly covered by home and away"]]]];
     $("factors").replaceChildren(...T.map(([h, l]) => el("div", {}, el("h3", {}, h), el("ul", {}, l.map(([a, b]) => el("li", {}, el("strong", {}, a), el("span", {}, b)))))));
     const rows = [Object.assign(["Footcast", e.footcast], { us: 1 }), ["Goals model alone", e.plain], ["Elo ratings", e.elo], ["Always guess a home win", e.base]];
-    if (e.bookmakers) rows.push([`Bookmakers (${e.bookmakers.n} matches)`, e.bookmakers.bookmakers], [`Footcast on those`, e.bookmakers.footcast]);
+    if (e.bookmakers) {
+      rows.push([`Bookmakers (${e.bookmakers.n} matches)`, e.bookmakers.bookmakers], ["Footcast on those", e.bookmakers.footcast]);
+      if (e.bookmakers.tested) rows.push([`Both together (${e.bookmakers.tested.n} matches)`, e.bookmakers.tested.blend]);
+    }
     $("versus").replaceChildren(table(["Method", "Right result", "Error score"], rows.map(r => Object.assign([r[0], (r[1].hit * 100).toFixed(1) + "%", r[1].logloss.toFixed(3)], { us: r.us }))));
     $("market").textContent = "Error score is log loss: lower is better, and it punishes being confidently wrong. " + (e.gain_ci[0] > 0 ? "The lead over the goals model is statistically solid. " : "The lead over the goals model is small enough that it could be luck. ") + (e.bookmakers ? "" : "It hasn't been compared with bookmaker odds yet, which are the toughest benchmark.");
     const label = k => k.startsWith("team_") ? "Match " + COUNT[k.slice(5)] : PSTAT[k][1][0].toUpperCase() + PSTAT[k][1].slice(1);
@@ -408,7 +442,7 @@
     [S.home, S.away] = f ? [f.home, f.away] : D.clubs[c];
     if (!asking) { Object.assign(A, { comp: c, home: S.home, away: S.away, who: "match", what: "goals", n: 3, not: false }); $("q").value = ""; $("askhelp").textContent = ""; }
     mark();
-    drawTabs(); drawPick(); drawFixtures(); drawTable(); drawProof(); drawIdeas();
+    drawTabs(); drawPick(); drawFixtures(); drawSure(); drawTable(); drawProof(); drawIdeas();
     if (S.view === "ask" && !asking) drawBuilder();
   }
   const mark = () => hash(HASH[S.comp] + (S.view === "match" ? "" : "-" + S.view));
@@ -426,7 +460,7 @@
     S.mode = m; store.set("footcast-mode", m);
     document.body.className = m;
     press($("mode"), { simple: "Simple", detailed: "Detailed" }, m, setMode, "mode-");
-    if (S.home) { drawMatch(); drawFixtures(); drawTable(); drawProof(); drawCalib(); if (A.comp) drawAnswer(); }
+    if (S.home) { drawMatch(); drawFixtures(); drawSure(); drawTable(); drawProof(); drawCalib(); if (A.comp) drawAnswer(); }
   }
   $("pick").addEventListener("submit", e => e.preventDefault());
   $("home").addEventListener("change", e => { if (e.target.value === S.away) S.away = S.home; S.home = e.target.value; drawPick(); });

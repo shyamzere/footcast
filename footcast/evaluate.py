@@ -57,7 +57,10 @@ def report(X, first=2024):
         q, z = P[WDL].to_numpy()[k], y[k]
         ok, said = calls(q, z)
         sure = said >= 0.75
-        res["by_comp"][c] = score(q, z) | dict(home=float((z == 0).mean()), safe=float(ok.mean()), sure_n=int(sure.sum()), sure=float(ok[sure].mean()))
+        res["by_comp"][c] = score(q, z) | dict(home=float((z == 0).mean()), safe=float(ok.mean()), sure_n=int(sure.sum()), sure=float(ok[sure].mean()),
+                                        score_top1=float(np.mean([np.argmax(table(r)) == r.hg * 11 + r.ag for r in V[k].itertuples() if max(r.hg, r.ag) < 11])),
+                                        tiers=[dict(over=t, n=int((q.max(1) >= t).sum()), hit=float((q.argmax(1) == z)[q.max(1) >= t].mean())) for t in (0.5, 0.6, 0.7, 0.8)],
+                                        draws=int((q.argmax(1) == 1).sum()))
     # paired bootstrap: is the gain over the plain goals model real?
     pick = lambda Q: -np.log(np.asarray(Q[WDL])[np.arange(len(y)), y])
     d = pick(probs(plain, RHO)) - pick(P)

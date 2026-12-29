@@ -5,6 +5,7 @@ Each factor was added on top of the finished model and scored on matches it had 
 | Factor | Matches | Gain (95% range) | Verdict |
 |---|---|---|---|
 | Regulars missing from the starting line-up | 1,333 (PL) | +0.0046 (+0.0005 to +0.0090) | **Used** when team news is entered |
+| Who usually wins the corner count | 15,097 (all leagues) | +0.0019 (+0.0010 to +0.0028) | **Used** |
 | Injury news a day ahead | 420 (PL) | -0.0030 (-0.0093 to +0.0032) | Not proven |
 | Result last time they met | 10,632 | -0.0001 (-0.0003 to +0.0001) | No help |
 | Heavy defeat last time | 2,385 | -0.0020 (-0.0031 to -0.0008) | Hurts |
@@ -16,9 +17,17 @@ Each factor was added on top of the finished model and scored on matches it had 
 | Nothing left to play for | 397 | -0.0085 (-0.0266 to +0.0091) | Not proven |
 | Winter, weekend, start or end of season | 10,751 | about 0 | No help |
 | Squad value | 860 (PL) | -0.0021 (-0.0045 to +0.0004) | No help |
+| Pi-ratings | 3,525 | -0.0013 (-0.0024 to -0.0001) | Hurts |
+| Half-time scores | 15,097 (all leagues) | -0.0001 (-0.0004 to +0.0002) | No help |
+| Playing down red-card matches | 15,097 (all leagues) | +0.0004 (-0.0002 to +0.0011) | Not proven |
 | Separate tuning for each competition | 3,099 | about 0 | No help |
 
-Not tested, for want of data: weather, new managers, travel.
+Not tested, for want of data: weather, travel, past betting odds (built, waiting for the source).
+
+From published work:
+- **Bookmakers** get about 52% to 55% of results right, and models rarely beat them. Models given the odds match the market but don't improve on it ([2026 study](https://doi.org/10.3390/computation14090195), [2022 study](https://arxiv.org/pdf/2211.15734)).
+- **New managers**: on average, no effect. The bounce is luck evening out ([Besters, van Ours and van Tuijl](https://link.springer.com/article/10.1007/s10645-016-9277-0), [van Ours](https://www.eur.nl/en/news/irrational-managerial-changes-remain-norm-europes-top-football-leagues)).
+- **Match-fixing**: Sportradar flagged 0.31% of the football matches it monitored in 2025 ([summary](https://europeangaming.eu/portal/match-fixing/)). In 2024, 58% of Starlizard's suspicious matches were in leagues below the top divisions ([report](https://www.starlizardintegrity.com/wp-content/uploads/2025/03/Starlizard-Integrity-Services-2024-Football-Integrity-Report.pdf)). It can't be predicted match by match, so the site only warns when odds move a lot, and accuses nobody.
 
 Two traps found on the way:
 - **Substitutes leak the result.** "Did not play" made missing attackers look helpful, because losing sides bring attackers on. Use starts only.
