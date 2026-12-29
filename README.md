@@ -44,7 +44,9 @@ Tested on 2,244 matches from August 2024 to 27 December 2026, each predicted onl
 
 ## Betting odds
 
-`footcast/odds.py` reads average prices from football-data.co.uk. It shows favourites and underdogs, scores the bookmakers on the same matches, and works out how much weight the market deserves. The market only joins the final answer if the blend beats Footcast on seasons it was not tuned on. Until the site can be reached, `data/odds_seed.json` holds a hand-collected set for one round, for display only.
+`footcast/odds.py` reads average prices from football-data.co.uk. It shows favourites and underdogs, scores the bookmakers on the same matches, and works out how much weight the market deserves. The market only joins the final answer if the blend beats Footcast on seasons it was not tuned on. **First result (29 December 2026):** on the same 1,862 Premier League and La Liga matches, bookmakers' early prices got 53.1% of results right and Footcast 51.7%. The best blend gave the market all the weight, so where odds exist the prediction shown is the market's, with our own model's view beside it in Detailed mode. On the 1,102 matches since August 2025, that lifts the share right from 50.3% to 52.1%.
+
+Until the live file has a round, `data/odds_seed.json` holds a hand-collected set for one round.
 
 ## Run it
 

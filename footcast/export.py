@@ -229,6 +229,7 @@ def main():
     rate, fixtures, kick = {}, [], {(r.comp, r.home, r.away): r.kickoff for r in f.itertuples()}
     for i, k in enumerate(keep):
         q = prices.get(k)
+        own = [round(float(P[i][0]), 4), round(float(P[i][1]), 4)]
         if q is not None:
             if weight:
                 P[i] = odds.blend(P[i], q[0], weight)
@@ -238,7 +239,7 @@ def main():
         views = [[round(float(z), 3) for z in v] for v in (wdl(np.exp(D.gs_h[i]), np.exp(D.gs_a[i])), wdl(np.exp(D.qs_h[i]), np.exp(D.qs_a[i])), direct[i])]
         fixtures.append(dict(comp=k[0], home=k[1], away=k[2], kickoff=kick[k], p=pack(lh[i], la[i], P[i]), views=views,
                              rest=[int(D.rest_h[i]), int(D.rest_a[i])] if (pd.Timestamp(kick[k][:10]) - T).days <= 10 else None,
-                             **({"market": [round(float(z), 4) for z in q[0]], "source": q[2], "moved": round(moved, 3)} if q is not None else {})))
+                             **({"market": [round(float(z), 4) for z in q[0]], "source": q[2], "moved": round(moved, 3), "own": own} if q is not None else {})))
     PRICES.write_text(json.dumps({k: v for k, v in log.items() if v["date"] >= today.isoformat()}, indent=0, sort_keys=True, ensure_ascii=False), "utf-8")
 
     # every possible pairing, so the site can predict any match without a server
