@@ -17,17 +17,24 @@ jobs:
       new: ${{ steps.look.outputs.new }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false # downloaded packages never see the key that can commit
       - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
         with:
           python-version: "3.13"
           cache: pip
-      - run: pip install -r requirements.txt
+      - run: pip install --require-hashes -r requirements-dev.txt
       - id: look
         run: |
           if python -m footcast.teamsheets | tee /dev/stderr | grep -qx new; then echo "new=true" >> "$GITHUB_OUTPUT"; fi
+      - run: python -m pytest -q
+        if: steps.look.outputs.new == 'true'
       - name: Save line-ups
         if: steps.look.outputs.new == 'true'
+        env:
+          TOKEN: ${{ github.token }}
         run: |
+          git config http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add site/lineups.json data/ledger.json
