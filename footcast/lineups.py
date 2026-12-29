@@ -30,7 +30,7 @@ def tilt(p, gap):
 
 
 def regulars(now, teams):
-    """For each club: [name, worth, chance he is out], most important first."""
+    """For each club: [name, worth, chance he is out, full name], most important first."""
     s = f"{now}-{now + 1}"
     st, pl, tm = (get(f"{OLB}{s}/{f}.csv", True) for f in ("playerstats", "players", "teams"))
     if not (st and pl and tm):
@@ -53,5 +53,5 @@ def regulars(now, teams):
             continue
         c = pd.to_numeric(r.chance_of_playing_next_round, errors="coerce")
         miss = 1 - c / 100 if c == c else (0.0 if r.status == "a" else 1.0)
-        out.setdefault(team, []).append([r.web_name, round(float(min(share, 1) * value(r.now_cost)), 3), round(float(miss), 2)])
+        out.setdefault(team, []).append([r.web_name, round(float(min(share, 1) * value(r.now_cost)), 3), round(float(miss), 2), f"{p.first_name[i]} {p.second_name[i]}"])
     return {k: sorted(v, key=lambda x: -x[1]) for k, v in out.items()}

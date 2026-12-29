@@ -48,7 +48,22 @@
     const w = D.news.weight * (lost(a) - lost(h)), ph = x[2] * Math.exp(w), pa = (1 - x[2] - x[3]) * Math.exp(-w), n = ph + x[3] + pa;
     return [x[0], x[1], ph / n, x[3] / n];
   };
-  const isOut = (t, p) => S.out.has(`${t}|${p[0]}`);
+  const isOut = (t, p) => S.out.has(`${t}|${p[0]}`) || ((fixture(S.comp, S.home, S.away) || {}).out || {})[t]?.includes(p[0]);
+  /* Confirmed line-ups arrive in lineups.json shortly before kick-off. Each brings its own updated chances. */
+  async function getSheets() {
+    let l;
+    try {
+      const r = await fetch("lineups.json", { cache: "no-store" });
+      if (!r.ok) return false;
+      l = (await r.json()).matches;
+    } catch { return false; }
+    let changed = false;
+    for (const m of l || []) {
+      const f = fixture("en.1", m.home, m.away);
+      if (f && !f.eleven) { Object.assign(f, { before: f.p, p: m.p, out: m.out, eleven: m.eleven }); changed = true; }
+    }
+    return changed;
+  }
   const when = k => {
     const timed = k.includes("T"), d = timed ? new Date(k + ":00Z") : new Date(k + "T12:00:00"), o = { weekday: "short", day: "numeric", month: "short" };
     return d.toLocaleString([], timed ? { ...o, hour: "numeric", minute: "2-digit" } : o);
@@ -147,7 +162,7 @@
       if (l.length === 5 && won >= 4) add(4 + won, w, `${name(t)} are in form, with ${won} wins from their last 5.`);
       if (l.length === 5 && lost >= 3) add(3 + lost, w === "home" ? "away" : "home", `${name(t)} have lost ${lost} of their last 5.`);
       const usual = (comp === "es.1" ? [] : D.news.clubs[t]) || [], all = usual.reduce((x, p) => x + p[1], 0), miss = usual.filter(p => p[2] >= 0.5 && p[1] > all * 0.04 && !S.out.has(`${t}|${p[0]}`));
-      if (miss.length) add(3, w === "home" ? "away" : "home", `${name(t)} could be without ${miss.slice(0, 2).map(z => z[0]).join(" and ")}. ${comp === "en.1" ? "Add the line-ups to see the difference." : "That isn't counted in the win chance."}`);
+      if (miss.length) add(3, w === "home" ? "away" : "home", `${name(t)} could be without ${miss.slice(0, 2).map(z => z[0]).join(" and ")}. ${comp === "en.1" ? "The prediction updates when line-ups are out." : "That isn't counted in the win chance."}`);
     }
     const f = fixture(comp, home, away);
     if (f && f.rest && Math.abs(f.rest[0] - f.rest[1]) >= 3) add(2, f.rest[0] > f.rest[1] ? "home" : "away", `${name(f.rest[0] > f.rest[1] ? home : away)} have had more rest: ${Math.max(...f.rest)} days against ${Math.min(...f.rest)}.`);
@@ -190,10 +205,10 @@
     if (!S.home) return;
     const { comp, home, away } = S, x = chances(comp, home, away), M = Maths.matrix(x, D.rho), f = Maths.facts(M), H = name(home), W = name(away), d = S.mode === "detailed";
     const top = Math.max(f.home, f.away), fx = fixture(comp, home, away), lead = f.home >= f.away ? home : away, other = lead === home ? away : home;
-    const news = comp === "en.1" && (S.sheet.size || gone(home) + gone(away) > 0);
-    fill($("hero"), el("div", {}, (fx ? when(fx.kickoff) : "A what-if match") + (news ? ", with your line-ups" : "")),
+    const news = comp === "en.1" && (S.sheet.size || gone(home) + gone(away) > 0), official = fx && fx.eleven;
+    fill($("hero"), el("div", {}, (fx ? when(fx.kickoff) : "A what-if match") + (official ? ". Line-ups are in" : news ? ", with your line-ups" : "")),
       el("div", { class: "vs" }, el("div", {}, kit(home), el("h3", {}, H), d && el("small", {}, `${x[0].toFixed(2)} expected goals`)),
-        el("div", {}, el("div", { class: "big" }, shot(f)), el("small", {}, "predicted score")), el("div", {}, kit(away), el("h3", {}, W), d && el("small", {}, `${x[1].toFixed(2)} expected goals`))),
+        el("div", {}, el("div", { class: "big" }, shot(f)), el("small", {}, `most likely score, ${pct(f.scoreP)}`)), el("div", {}, kit(away), el("h3", {}, W), d && el("small", {}, `${x[1].toFixed(2)} expected goals`))),
       el("div", { class: "big say" }, sayWin(f, home, away)), el("p", { class: "conf" }, top < 0.45 ? `${name(lead)} have a slight edge` : `${pct(top)} chance. ${sure(top)}`),
       split("wdl", f), el("div", { class: "key" }, el("span", {}, H), el("span", {}, "Draw"), el("span", {}, W)));
 
@@ -202,7 +217,7 @@
     fill($("why"), el("h2", {}, `Why ${name(lead)}`), pros.length ? el("ul", { class: "why" }, pros.map(r => el("li", {}, r.text))) : el("p", { class: "note" }, "There's very little between these two."),
       cons.length ? [el("h3", {}, `What could go wrong`), el("ul", { class: "why" }, cons.map(r => el("li", {}, r.text)))] : null);
     const met = D.results[comp].filter(r => (r[1] === at(comp, home) && r[2] === at(comp, away)) || (r[2] === at(comp, home) && r[1] === at(comp, away))).pop(), q = fx && fx.market;
-    fill($("keys"), line(`${name(f.safe === "home" ? home : away)} win or draw`, pct(f.safeP)), line("3 or more goals", pct(f.o25)), line("Both teams score", pct(f.btts)),
+    fill($("keys"), line("Likeliest scores", f.three.map(([p, i, j]) => `${i}\u2013${j} ${pct(p)}`).join(", ")), line(`${name(f.safe === "home" ? home : away)} win or draw`, pct(f.safeP)), line("3 or more goals", pct(f.o25)), line("Both teams score", pct(f.btts)),
       all.length ? line("Most likely scorer", `${all[0][0]}, ${pct(all[0][1])}`) : null,
       q ? line("Bookmakers' favourite", `${name(q[0] >= q[2] ? home : away)}, ${pct(Math.max(q[0], q[2]))}`) : null,
       met ? line("Last time they met", `${name(D.clubs[comp][met[1]])} ${met[3]}\u2013${met[4]} ${name(D.clubs[comp][met[2]])}`) : null);
@@ -226,7 +241,16 @@
   }
   function drawNews() {
     const { comp, home, away } = S, on = comp === "en.1";
-    $("newsbox").hidden = !on;
+    const fx = fixture(comp, home, away), sheet = fx && fx.eleven;
+    $("newsbox").hidden = !on || !!sheet;
+    $("sheets").hidden = !sheet;
+    if (sheet) {
+      const was = fx.before;
+      fill($("sheets"), el("h2", {}, "Line-ups are in"), el("p", {}, `They moved the prediction: ${name(home)} ${pct(was[2])} \u2192 ${pct(fx.p[2])}, ${name(away)} ${pct(1 - was[2] - was[3])} \u2192 ${pct(1 - fx.p[2] - fx.p[3])}.`),
+        el("div", { class: "cols" }, [["home", home], ["away", away]].map(([k, t]) => el("div", {}, el("h3", {}, name(t)), el("p", {}, sheet[k].join(", ")),
+          fx.out[t].length ? el("p", { class: "note" }, `Usual players not starting: ${fx.out[t].slice(0, 5).join(", ")}`) : null))));
+      return;
+    }
     if (!on) return;
     const flip = k => { S.out.has(k) ? S.out.delete(k) : S.out.add(k); drawMatch(); };
     $("newslist").replaceChildren(...[home, away].map(t => el("div", {}, el("h3", {}, name(t)), el("div", { class: "chips" }, (D.news.clubs[t] || []).slice(0, S.mode === "detailed" ? 18 : 12).map((p, i) => {
@@ -287,7 +311,7 @@
     return el(onclick ? "button" : "div", { class: "mt", ...(onclick ? { type: "button", onclick } : {}) },
       el("span", { class: "tm" }, team(f.home, 0, r ? r[0] > r[1] : lead && !close), team(f.away, 1, r ? r[1] > r[0] : !lead && !close)),
       r ? el("span", { class: "pk" }, el("b", { class: won ? "yes" : "no" }, won ? "Right" : "Wrong"), el("small", {}, `Picked ${who}`)) : el("span", { class: "pk" }, el("b", { class: close ? "dim" : null }, close ? "Close" : pct(top)), el("small", {}, close ? "either could win" : `${who} win`)),
-      d ? split("mini", s) : null, !r && f.kickoff.includes("T") ? el("span", { class: "at" }, new Date(f.kickoff + ":00Z").toLocaleTimeString([], { hour: "numeric", minute: "2-digit" })) : null, d || r ? el("span", { class: "when" }, r ? when(f.date) : `${pct(s.home)} home, ${pct(s.draw)} draw, ${pct(s.away)} away`) : null);
+      d ? split("mini", s) : null, !r && f.kickoff.includes("T") ? el("span", { class: "at" }, new Date(f.kickoff + ":00Z").toLocaleTimeString([], { hour: "numeric", minute: "2-digit" }) + (f.eleven ? ". Line-ups in" : "")) : null, d || r ? el("span", { class: "when" }, r ? when(f.date) : `${pct(s.home)} home, ${pct(s.draw)} draw, ${pct(s.away)} away`) : null);
   }
   const open = f => { S.home = f.home; S.away = f.away; S.out.clear(); S.sheet.clear(); $("paste").value = ""; $("sheetsay").textContent = ""; go("game"); };
   function drawFixtures() {
@@ -516,8 +540,15 @@
     go(VIEWS[rest] ? rest : VIEWS[h] ? h : "match");
   }
   addEventListener("hashchange", route);
+  await getSheets();
   setMode(S.mode);
   route();
+  setInterval(async () => {
+    if (document.hidden || !(await getSheets())) return;
+    drawFixtures();
+    if (S.view === "game") drawMatch();
+    if (S.view === "ask") drawAnswer();
+  }, 120000);
   const ro = new ResizeObserver(drawCalib);
   ro.observe($("v-proof"));
 })();

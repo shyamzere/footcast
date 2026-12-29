@@ -34,6 +34,9 @@ const Maths = (() => {
       if (p > f.best) { f.best = p; f.top = [i, j]; }
       if ((i > j ? "home" : i === j ? "draw" : "away") === f.pick && p > f.scoreP) { f.scoreP = p; f.score = [i, j]; }
     }));
+    /* too close to call: show the likeliest score of all, which is usually level, instead of a coin-toss winner */
+    if (Math.max(home, away) < 0.45) { f.score = f.top; f.scoreP = f.best; }
+    f.three = M.flatMap((r, i) => r.map((p, j) => [p, i, j])).sort((x, y) => y[0] - x[0]).slice(0, 3);
     f.safe = home >= away ? "home" : "away";
     f.safeP = Math.max(home, away) + draw;
     return f;

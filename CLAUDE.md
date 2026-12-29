@@ -17,6 +17,7 @@ Football match predictor. Python trains the model and writes `site/data.json`; t
 - The question box in `site/app.js` must never answer a different question from the one asked. If it can't tell, say so.
 
 - Before adding a factor, test it the way `research/` does and add a row to the table there, even if it fails.
+- `footcast/teamsheets.py` must never guess: fewer than 7 recognised regulars on a side means no change. `p` in the ledger is the prediction without line-ups; `with_lineups` is the later one.
 - For line-ups use who started, never who played: substitutes leak the result.
 
 - The odds blend turns itself on only when it wins on seasons it was not tuned on. Do not force it.

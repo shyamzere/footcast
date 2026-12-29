@@ -5,7 +5,7 @@ Predicts Premier League, La Liga and Champions League matches, in plain words or
 - **Simple mode**: who should win, how sure it is, the safest call, and why
 - **Detailed mode**: every scoreline, goals, corners, cards, player chances, injuries, form and what each model thinks
 - **Ask**: "Will Haaland score 2 or more?", "Man United v Sunderland: 10 or more corners?"
-- **Line-ups**: paste the team sheets, or tap who's missing, and the prediction moves by a measured amount
+- **Line-ups**: confirmed Premier League line-ups are picked up before kick-off and the page updates by itself. You can also try your own
 - **Three competitions**, each with its own fixtures, table and accuracy record
 - **Table**: the rest of the season played out 20,000 times
 
@@ -14,7 +14,7 @@ Predicts Premier League, La Liga and Champions League matches, in plain words or
 1. **Data** (`footcast/data.py`): 53,000+ matches. The big five leagues go back to 2004 with shots, and Premier League matches have expected goals (xG) and full player stats.
 2. **Goals model** (`footcast/model.py`): a Dixon-Coles model gives every club an attack and defence strength, fitted four ways: on goals or on chance quality, with a long or short memory.
 3. **Learning layer** (`footcast/learn.py`): one model learns to predict goals from those four views plus Elo, form, corners and rest. Four more predict the result directly: boosted trees, random trees, a regression and a small neural network. The final answer is the average of all five.
-4. **Team news** (`footcast/lineups.py`): missing regulars tilt the win chance. Every factor tested, including past meetings, is in `research/README.md`.
+4. **Team news** (`footcast/lineups.py`): missing regulars tilt the win chance. `footcast/teamsheets.py` looks for confirmed line-ups every ten minutes on match days, in the 100 minutes before kick-off. Every factor tested, including past meetings, is in `research/README.md`.
 5. **Questions** (`footcast/props.py`): player and team counts, adjusted for opponent and minutes played.
 6. **Site** (`site/`): plain HTML, CSS and JavaScript reading one `data.json`. No server.
 
@@ -73,7 +73,7 @@ git push -u origin main
 
 - This season's Champions League data only has matches involving English clubs.
 - Player questions cover Premier League clubs only. Corners, cards and fouls cover the Premier League and La Liga.
-- Missing players change the win chance only when you mark them, and only in the Premier League. Injury news alone, a day early, didn't improve predictions.
+- Missing players change the win chance only once line-ups are in (or you mark them), and only in the Premier League. The line-up feed is ESPN's public but undocumented one, so it could change without notice. If it does, the normal prediction stays. Injury news alone, a day early, didn't improve predictions.
 - Counts run a few points low this season, as shots and cards are up across the league. The Accuracy page shows by how much.
 - Total shots were left out: the numbers weren't good enough.
 - La Liga table ties use goal difference, not head-to-head.
