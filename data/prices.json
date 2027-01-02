@@ -44,15 +44,6 @@
 ],
 "source": "football-data.co.uk"
 },
-"en.1|leeds united|everton": {
-"date": "2027-01-01",
-"first": [
-0.5238,
-0.2679,
-0.2083
-],
-"source": "football-data.co.uk"
-},
 "en.1|liverpool|coventry city": {
 "date": "2027-01-02",
 "first": [

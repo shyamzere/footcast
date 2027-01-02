@@ -132,5 +132,433 @@
     "rounds": 5
    }
   ]
+ },
+ {
+  "id": "600062900",
+  "name": "UFC Fight Night: Brady vs. Bonfim",
+  "start": "2027-01-23T22:00",
+  "place": "Las Vegas, USA",
+  "bouts": [
+   {
+    "id": "401945366",
+    "a": "Damian Piwowarczyk",
+    "b": "Felipe Franco",
+    "size": 205,
+    "women": false,
+    "kind": "Light Heavyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401934438",
+    "a": "Smilla Sundell",
+    "b": "Melissa Mullins",
+    "size": 135,
+    "women": true,
+    "kind": "Women's Bantamweight",
+    "rounds": 3
+   },
+   {
+    "id": "401937501",
+    "a": "Ty Miller",
+    "b": "Christopher Alvidrez",
+    "size": 170,
+    "women": false,
+    "kind": "Welterweight",
+    "rounds": 3
+   },
+   {
+    "id": "401937500",
+    "a": "Anna Melisano",
+    "b": "Marina Spasić",
+    "size": 115,
+    "women": true,
+    "kind": "Women's Strawweight",
+    "rounds": 3
+   },
+   {
+    "id": "401937499",
+    "a": "Jamall Emmers",
+    "b": "Ramiro Jimenez",
+    "size": 145,
+    "women": false,
+    "kind": "Featherweight",
+    "rounds": 3
+   },
+   {
+    "id": "401937498",
+    "a": "Ramon Taveras",
+    "b": "Roman Puga",
+    "size": 145,
+    "women": false,
+    "kind": "Featherweight",
+    "rounds": 3
+   },
+   {
+    "id": "401937497",
+    "a": "Trent Miller",
+    "b": "Nick Klein",
+    "size": 185,
+    "women": false,
+    "kind": "Middleweight",
+    "rounds": 3
+   },
+   {
+    "id": "401937496",
+    "a": "Yadier del Valle",
+    "b": "Ezra Elliott",
+    "size": 145,
+    "women": false,
+    "kind": "Featherweight",
+    "rounds": 3
+   },
+   {
+    "id": "401937495",
+    "a": "Azamat Bekoev",
+    "b": "Eric McConico",
+    "size": 185,
+    "women": false,
+    "kind": "Middleweight",
+    "rounds": 3
+   },
+   {
+    "id": "401954268",
+    "a": "Curtis Blaydes",
+    "b": "Tyrell Fortune",
+    "size": 265,
+    "women": false,
+    "kind": "Heavyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401937494",
+    "a": "Neil Magny",
+    "b": "Daniil Donchenko",
+    "size": 170,
+    "women": false,
+    "kind": "Welterweight",
+    "rounds": 3
+   },
+   {
+    "id": "401937493",
+    "a": "Pat Sabatini",
+    "b": "Vinicius Oliveira",
+    "size": 145,
+    "women": false,
+    "kind": "Featherweight",
+    "rounds": 3
+   },
+   {
+    "id": "401934437",
+    "a": "Sean Brady",
+    "b": "Gabriel Bonfim",
+    "size": 170,
+    "women": false,
+    "kind": "Welterweight",
+    "rounds": 5
+   }
+  ]
+ },
+ {
+  "id": "600062191",
+  "name": "UFC 336: Van vs. Kape",
+  "start": "2027-01-30T21:00",
+  "place": "Toronto, Canada",
+  "bouts": [
+   {
+    "id": "401936459",
+    "a": "Tanner Boser",
+    "b": "José Montanha",
+    "size": 265,
+    "women": false,
+    "kind": "Heavyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936460",
+    "a": "Julien LeBlanc",
+    "b": "Vlasto Čepo",
+    "size": 185,
+    "women": false,
+    "kind": "Middleweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936141",
+    "a": "Cam Nelson",
+    "b": "Sean Clancy Jr.",
+    "size": 170,
+    "women": false,
+    "kind": "Welterweight",
+    "rounds": 3
+   },
+   {
+    "id": "401930623",
+    "a": "Serhiy Sidey",
+    "b": "Louis Lee Scott",
+    "size": 135,
+    "women": false,
+    "kind": "Bantamweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936293",
+    "a": "Marc-Andre Barriault",
+    "b": "Tresean Gore",
+    "size": 185,
+    "women": false,
+    "kind": "Middleweight",
+    "rounds": 3
+   },
+   {
+    "id": "401930621",
+    "a": "Lance Gibson Jr.",
+    "b": "Michael Johnson",
+    "size": 155,
+    "women": false,
+    "kind": "Lightweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936458",
+    "a": "Gable Steveson",
+    "b": "Terrance Chatman",
+    "size": 265,
+    "women": false,
+    "kind": "Heavyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401930620",
+    "a": "Carlos Prates",
+    "b": "Michael Morales",
+    "size": 170,
+    "women": false,
+    "kind": "Welterweight",
+    "rounds": 5
+   },
+   {
+    "id": "401931631",
+    "a": "Joshua Van",
+    "b": "Manel Kape",
+    "size": 125,
+    "women": false,
+    "kind": "Flyweight",
+    "rounds": 5
+   }
+  ]
+ },
+ {
+  "id": "600062420",
+  "name": "UFC Fight Night: Salkilld vs. Saint Denis",
+  "start": "2027-02-06T22:00",
+  "place": "Sydney, Australia",
+  "bouts": [
+   {
+    "id": "401945368",
+    "a": "Cam Rowston",
+    "b": "Ismail Naurdiev",
+    "size": 185,
+    "women": false,
+    "kind": "Middleweight",
+    "rounds": 3
+   },
+   {
+    "id": "401945367",
+    "a": "Ben Johnston",
+    "b": "Preston LaGrange",
+    "size": 185,
+    "women": false,
+    "kind": "Middleweight",
+    "rounds": 3
+   },
+   {
+    "id": "401938993",
+    "a": "Modestas Bukauskas",
+    "b": "Jimmy Crute",
+    "size": 205,
+    "women": false,
+    "kind": "Light Heavyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401938992",
+    "a": "Nina Milošević",
+    "b": "Josiane Nunes",
+    "size": 135,
+    "women": true,
+    "kind": "Women's Bantamweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936142",
+    "a": "Jonathan Micallef",
+    "b": "Sam Patterson",
+    "size": 170,
+    "women": false,
+    "kind": "Welterweight",
+    "rounds": 3
+   },
+   {
+    "id": "401934079",
+    "a": "Meng Bo",
+    "b": "Bo Hyun Park",
+    "size": 115,
+    "women": true,
+    "kind": "Women's Strawweight",
+    "rounds": 3
+   },
+   {
+    "id": "401932037",
+    "a": "Jiniushiyue",
+    "b": "Takaya Suzuki",
+    "size": 125,
+    "women": false,
+    "kind": "Flyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401934078",
+    "a": "Rabindra Dhant",
+    "b": "Ryo Tajima",
+    "size": 135,
+    "women": false,
+    "kind": "Bantamweight",
+    "rounds": 3
+   },
+   {
+    "id": "401934077",
+    "a": "George Mangos",
+    "b": "Dagiisuren Chagnaadorj",
+    "size": 145,
+    "women": false,
+    "kind": "Featherweight",
+    "rounds": 3
+   },
+   {
+    "id": "401933122",
+    "a": "Kaan Ofli",
+    "b": "Joanderson Brito",
+    "size": 145,
+    "women": false,
+    "kind": "Featherweight",
+    "rounds": 3
+   },
+   {
+    "id": "401933123",
+    "a": "Marwan Rahiki",
+    "b": "JooSang Yoo",
+    "size": 145,
+    "women": false,
+    "kind": "Featherweight",
+    "rounds": 3
+   },
+   {
+    "id": "401932975",
+    "a": "Bogdan Guskov",
+    "b": "Robert Whittaker",
+    "size": 205,
+    "women": false,
+    "kind": "Light Heavyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401932036",
+    "a": "Quillan Salkilld",
+    "b": "Benoît Saint Denis",
+    "size": 155,
+    "women": false,
+    "kind": "Lightweight",
+    "rounds": 5
+   }
+  ]
+ },
+ {
+  "id": "600062901",
+  "name": "UFC Fight Night: Pyfer vs. Nickal",
+  "start": "2027-02-13T22:00",
+  "place": "Cleveland, USA",
+  "bouts": [
+   {
+    "id": "401946505",
+    "a": "Michal Oleksiejczuk",
+    "b": "Vicente Luque",
+    "size": 185,
+    "women": false,
+    "kind": "Middleweight",
+    "rounds": 3
+   },
+   {
+    "id": "401934440",
+    "a": "Cezary Oleksiejczuk",
+    "b": "Ryan Loder",
+    "size": 185,
+    "women": false,
+    "kind": "Middleweight",
+    "rounds": 3
+   },
+   {
+    "id": "401940411",
+    "a": "Sean King III",
+    "b": "Ollie Schmid",
+    "size": 145,
+    "women": false,
+    "kind": "Featherweight",
+    "rounds": 3
+   },
+   {
+    "id": "401940410",
+    "a": "Mitch Raposo",
+    "b": "Alex Perez",
+    "size": 125,
+    "women": false,
+    "kind": "Flyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401940409",
+    "a": "Taner Trembley",
+    "b": "Manolo Zecchini",
+    "size": 145,
+    "women": false,
+    "kind": "Featherweight",
+    "rounds": 3
+   },
+   {
+    "id": "401944368",
+    "a": "Manon Fiorot",
+    "b": "Wang Cong",
+    "size": 125,
+    "women": true,
+    "kind": "Women's Flyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401940408",
+    "a": "Jovan Leka",
+    "b": "Thomas Petersen",
+    "size": 265,
+    "women": false,
+    "kind": "Heavyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401940407",
+    "a": "Cody Garbrandt",
+    "b": "Carlos Vera",
+    "size": 135,
+    "women": false,
+    "kind": "Bantamweight",
+    "rounds": 3
+   },
+   {
+    "id": "401934439",
+    "a": "Joe Pyfer",
+    "b": "Bo Nickal",
+    "size": 185,
+    "women": false,
+    "kind": "Middleweight",
+    "rounds": 5
+   }
+  ]
  }
 ]
