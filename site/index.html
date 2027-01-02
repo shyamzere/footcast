@@ -103,11 +103,37 @@
   <section class="only-d"><h2>What it looks at</h2><p class="note">A factor only counts if it makes predictions better on matches the model hasn't seen.</p><div id="factors" class="factors"></div></section>
 </main>
 
+<main id="u-match" class="wrap" hidden>
+  <h2>Next fights</h2>
+  <p class="note">How likely each fighter is to win. Results come in by themselves on the night. Tap a fight to see why.</p>
+  <div id="cards"><p>Loading predictions</p></div>
+</main>
+
+<main id="u-game" hidden>
+  <section class="pitch cage"><div class="wrap back"><button type="button" id="fback">All fights</button></div><div class="wrap" id="fhero"></div></section>
+  <div class="wrap" id="fbody"></div>
+</main>
+
+<main id="u-ask" class="wrap" hidden>
+  <h2>Who would win?</h2>
+  <p class="note">Pick any two fighters, even if they've never met.</p>
+  <form id="fform" class="pick"><label><span>First fighter</span><input id="f-a" list="names" maxlength="60" autocomplete="off"></label><label><span>Second fighter</span><input id="f-b" list="names" maxlength="60" autocomplete="off"></label><button class="btn">Compare</button></form>
+  <datalist id="names"></datalist>
+  <p id="fhelp" role="status"></p>
+  <div id="fcmp"></div>
+</main>
+
+<main id="u-proof" class="wrap" hidden>
+  <h2>How often is it right?</h2><div id="fproof"></div>
+  <section><h2>Latest results</h2><div id="frecent" class="list"></div></section>
+</main>
+
 <footer class="wrap">
   <p id="stamp"></p>
-  <p>Data: <a href="https://github.com/openfootball">openfootball</a>, <a href="https://github.com/datasets/football-datasets">datasets/football-datasets</a>, <a href="https://github.com/vaastav/Fantasy-Premier-League">vaastav FPL</a> and <a href="https://github.com/olbauday/FPL-Core-Insights">FPL Core Insights</a>. These are chances, not certainties, and not betting advice.</p>
+  <p>Data: <a href="https://github.com/openfootball">openfootball</a>, <a href="https://github.com/datasets/football-datasets">datasets/football-datasets</a>, <a href="https://github.com/vaastav/Fantasy-Premier-League">vaastav FPL</a>, <a href="https://github.com/olbauday/FPL-Core-Insights">FPL Core Insights</a>, <a href="https://github.com/ddzyx/xgmind-football-xg-dataset">XG Mind</a> (CC BY 4.0) and <a href="https://github.com/Greco1899/scrape_ufc_stats">scrape_ufc_stats</a>. These are chances, not certainties, and not betting advice.</p>
 </footer>
 <script src="math.js"></script>
+<script src="ufc.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

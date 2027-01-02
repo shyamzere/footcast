@@ -26,6 +26,7 @@ Each factor was added on top of the finished model and scored on matches it had 
 | Pi-ratings | 3,525 | -0.0013 (-0.0024 to -0.0001) | Hurts |
 | Half-time scores | 15,097 (all leagues) | -0.0001 (-0.0004 to +0.0002) | No help |
 | Playing down red-card matches | 15,097 (all leagues) | +0.0004 (-0.0002 to +0.0011) | Not proven |
+| Expected goals for all big leagues and the Champions League since 2022, as available 30 days late | 2,255 | +0.0023 (+0.0007 to +0.0039), 1,195 to 1,207 right | **Used** |
 | Separate tuning for each competition | 3,099 | about 0 | No help |
 
 ## Live chances

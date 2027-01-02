@@ -70,6 +70,30 @@ const Maths = (() => {
   }
   /* Average over a player's recent minutes, plus one imaginary part-match. */
   const mix = (mins, spare, f) => { const x = [...mins, spare]; return x.reduce((s, m) => s + f(m), 0) / x.length; };
-  return { matrix, live, facts, sum, nbTail, poisTail, mix };
+  /* ---------- team sheets: who of a club's usual players is starting? ---------- */
+  const words = n => n.replace(/ø/gi, "o").replace(/ß/g, "ss").replace(/ı/g, "i").replace(/[łŁ]/g, "l").normalize("NFKD").replace(/[^\x00-\x7f]/g, "").toLowerCase().split(/[^a-z]+/).filter(Boolean);
+  function starts(short, full, eleven) {
+    const mine = words(short), whole = words(full || short), long = whole.filter(w => w.length > 2), end = l => l[l.length - 1];
+    return eleven.some(them => new Set(them.filter(w => long.includes(w))).size >= 2
+      || (them.length > 1 && them.every(w => whole.includes(w)))  /* the same words in another order, like Tanaka Ao */
+      || (them.length === 1 ? mine.includes(them[0]) || long.includes(them[0])  /* known by one name, like Rodri */
+        : [end(mine), end(whole)].includes(end(them)) && them[0][0] === (whole.length > 1 ? whole : mine)[0][0] ? true  /* Josh King and Joshua King */
+        : (!full || whole.length === 1) && [end(them), them[0]].includes(end(mine))));  /* his full name isn't known, so the surname has to do */
+  }
+  /* regulars are [name, worth, chance he is out, full name] */
+  function missing(regulars, names) {
+    const eleven = names.map(words).filter(w => w.length), all = regulars.reduce((s, r) => s + r[1], 0) || 1, out = regulars.filter(r => !starts(r[0], r[3], eleven));
+    return { share: out.reduce((s, r) => s + r[1], 0) / all, out: out.map(r => r[0]), known: regulars.length - out.length };
+  }
+  /* { home: [names], away: [names] } once both full elevens are named, else null */
+  function elevens(d) {
+    const o = {};
+    for (const s of (d && d.rosters) || []) {
+      const l = (s.roster || []).filter(p => p.starter === true).map(p => String((p.athlete || {}).displayName || "").slice(0, 60)).filter(Boolean);
+      if (l.length === 11 && (s.homeAway === "home" || s.homeAway === "away")) o[s.homeAway] = l;
+    }
+    return o.home && o.away ? o : null;
+  }
+  return { elevens, missing, starts, words, matrix, live, facts, sum, nbTail, poisTail, mix };
 })();
 if (typeof module !== "undefined") module.exports = Maths;

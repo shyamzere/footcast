@@ -13,6 +13,7 @@ import pandas as pd
 from scipy.optimize import minimize
 from scipy.special import gammaln
 
+LAG = 31  # days before the open expected goals data comes out
 N = 11  # scorelines from 0 to 10 goals
 
 
@@ -66,6 +67,9 @@ def chance_quality(m: pd.DataFrame, use_xg=True, learn_before=None):
 def fit(m: pd.DataFrame, asof, cfg: Config, warm: Fit | None = None) -> Fit:
     asof = pd.Timestamp(asof)
     m = m[(m.date < asof) & (m.date >= asof - pd.Timedelta(days=cfg.window))]
+    if "late" in m:
+        soon = m.late & (m.date >= asof - pd.Timedelta(days=LAG))
+        m = m.assign(hxg=m.hxg.mask(soon), axg=m.axg.mask(soon))
     qh, qa = chance_quality(m, cfg.use_xg)
     g = cfg.goals
     yh = np.where(qh.notna(), g * m.hg + (1 - g) * qh.fillna(0), m.hg).astype(float)

@@ -12,8 +12,8 @@ KNOWN = Path(__file__).resolve().parent.parent / "data" / "feed.json"
 ALSO = {"Deportivo": "deportivo la coruna", "LASK Linz": "lask", "Espanyol": "espanyol barcelona", "Alavés": "deportivo alaves"}
 
 
-def fetch(path):
-    with urllib.request.urlopen(urllib.request.Request(FEED + path, headers={"User-Agent": "footcast"}), timeout=30) as r:
+def fetch(path, root=FEED):
+    with urllib.request.urlopen(urllib.request.Request(root + path, headers={"User-Agent": "footcast"}), timeout=30) as r:
         return json.loads(r.read(20_000_000))
 
 

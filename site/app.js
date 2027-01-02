@@ -44,7 +44,8 @@
     return;
   }
   const name = c => D.names[c] || c;
-  const HASH = { "en.1": "premier-league", "es.1": "la-liga", cl: "champions-league" };
+  const HASH = { "en.1": "premier-league", "es.1": "la-liga", cl: "champions-league", ufc: "ufc" };
+  const FIGHT = { match: "Fights", ask: "Compare", proof: "Accuracy" };
   const VIEWS = { match: "Matches", ask: "Ask", table: "Table", proof: "Accuracy" };
   const at = (comp, c) => D.clubs[comp].indexOf(c);
   const since = f => (Date.now() - new Date(f.kickoff + ":00Z")) / 6e4; // minutes from kick-off
@@ -62,21 +63,6 @@
     return [x[0], x[1], ph / n, x[3] / n];
   };
   const isOut = (t, p) => S.out.has(`${t}|${p[0]}`) || ((fixture(S.comp, S.home, S.away) || {}).out || {})[t]?.includes(p[0]);
-  /* Confirmed line-ups arrive in lineups.json shortly before kick-off. Each brings its own updated chances. */
-  async function getSheets() {
-    let l;
-    try {
-      const r = await fetch("lineups.json", { cache: "no-store" });
-      if (!r.ok) return false;
-      l = (await r.json()).matches;
-    } catch { return false; }
-    let changed = false;
-    for (const m of l || []) {
-      const f = fixture("en.1", m.home, m.away);
-      if (f && !f.eleven) { Object.assign(f, { before: f.p, p: m.p, out: m.out, eleven: m.eleven }); changed = true; }
-    }
-    return changed;
-  }
   /* Live scores. While a match is on, the page asks ESPN's public feed for the score, and nothing else ever leaves this site.
      Only numbers are read from it. If it stops answering, the page goes back to the prediction from before kick-off. */
   const FEED = D.feed, whole = z => /^\d{1,2}$/.test(String(z)) ? +z : NaN;
@@ -87,18 +73,41 @@
     const reds = [h, a].map(c => (g.details || []).filter(d => d.redCard === true && d.team && d.team.id === c.team.id).length);
     return { home: FEED.clubs[c0(h)], away: FEED.clubs[c0(a)], now: { score, reds, done, half: k.name === "STATUS_HALFTIME", extra: +t.period > 2, minute: +(clock[1] || 0), added: +(clock[2] || 0) } };
   }
+  /* Confirmed line-ups, Premier League only: read from the same feed from 100 minutes before kick-off. Names are matched to each
+     club's usual players, and the share of them who aren't starting tilts the chances. Fewer than 7 known names means no change. */
+  async function getSheets() {
+    const due = FEED ? D.fixtures.filter(f => f.comp === "en.1" && f.kickoff.includes("T") && !f.eleven && since(f) > -100 && since(f) < 130) : [];
+    let changed = false;
+    for (const day of new Set(due.map(f => f.kickoff.slice(0, 10).replace(/-/g, "")))) {
+      const board = await fetchFeed(`${FEED.leagues["en.1"]}/scoreboard?dates=${day}`);
+      for (const e of (board && board.events) || []) {
+        try {
+          const by = s => FEED.clubs[c0(e.competitions[0].competitors.find(c => c.homeAway === s))], f = due.find(m => m.home === by("home") && m.away === by("away"));
+          if (!f || !/^\d+$/.test(e.id)) continue;
+          const sheet = Maths.elevens(await fetchFeed(`${FEED.leagues["en.1"]}/summary?event=${e.id}`));
+          const got = sheet && ["home", "away"].map(s => Maths.missing(D.news.clubs[f[s]] || [], sheet[s]));
+          if (!got || Math.min(got[0].known, got[1].known) < 7) continue;
+          const x = f.p, w = D.news.weight * (got[1].share - got[0].share), ph = x[2] * Math.exp(w), pa = (1 - x[2] - x[3]) * Math.exp(-w), n = ph + x[3] + pa;
+          Object.assign(f, { before: x, p: [x[0], x[1], ph / n, x[3] / n], out: { [f.home]: got[0].out, [f.away]: got[1].out }, eleven: sheet });
+          changed = true;
+        } catch { /* not a shape we know */ }
+      }
+    }
+    return changed;
+  }
+  async function fetchFeed(q) {
+    try {
+      const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/" + q, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
+      return r.ok ? await r.json() : null;
+    } catch { return null; }
+  }
   const c0 = c => String(c.team.id);
   async function getScores() {
     const on = D.fixtures.filter(f => f.kickoff.includes("T") && since(f) > -1 && since(f) < 240 && !(f.now && f.now.done));
     const asks = [...new Set(FEED ? on.map(f => `${FEED.leagues[f.comp]}/scoreboard?dates=${f.kickoff.slice(0, 10).replace(/-/g, "")}`) : [])];
     let changed = false;
     await Promise.all(asks.map(async q => {
-      let events;
-      try {
-        const r = await fetch("https://site.api.espn.com/apis/site/v2/sports/soccer/" + q, { credentials: "omit", referrerPolicy: "no-referrer", cache: "no-store" });
-        if (!r.ok) return;
-        events = (await r.json()).events || [];
-      } catch { return; }
+      const board = await fetchFeed(q), events = (board && board.events) || [];
       for (const e of events) {
         let z = null;
         try { z = reading(e); } catch { /* not a shape we know */ }
@@ -546,22 +555,26 @@
   /* ---------- moving around ---------- */
   const slug = c => c.replace(/[^a-z0-9]+/g, "-");
   const hash = h => { try { history.replaceState(null, "", "#" + h); } catch { /* not allowed in some embeds */ } };
-  const mark = () => hash(HASH[S.comp] + (S.view === "match" ? "" : S.view === "game" ? `-game-${slug(S.home)}-v-${slug(S.away)}` : "-" + S.view));
+  const mark = () => hash(HASH[S.comp] + (S.view === "match" ? "" : S.view === "game" && fights() ? `-game-${ufc.slug()}` : S.view === "game" ? `-game-${slug(S.home)}-v-${slug(S.away)}` : "-" + S.view));
+  const ufc = Ufc({ $, el, fill, pct, bar, line, table, fold, S, go: v => go(v) });
+  const fights = () => S.comp === "ufc";
   function setComp(c, asking) {
     S.comp = c; S.shown = 10; S.out.clear(); S.sheet.clear();
     document.body.dataset.comp = HASH[c]; paint();
+    press($("tabs"), { ...D.comps, ufc: "UFC" }, c, k => { setComp(k); go(S.view); }, "tab-");
+    if (c === "ufc") { if (S.view === "game" || S.view === "table") S.view = "match"; return; }
     const f = upcoming(c)[0];
     [S.home, S.away] = f ? [f.home, f.away] : D.clubs[c];
     if (!asking) { Object.assign(A, { comp: c, home: S.home, away: S.away, who: "match", what: "goals", n: 3, not: false }); $("q").value = ""; $("askhelp").textContent = ""; }
     if (S.view === "game" && !asking) S.view = "match";
-    press($("tabs"), D.comps, c, k => { setComp(k); go(S.view); }, "tab-");
     drawPick(); drawFixtures(); drawTable(); drawProof(); drawIdeas();
   }
   function go(v) {
     S.view = v;
-    for (const k of [...Object.keys(VIEWS), "game"]) $("v-" + k).hidden = k !== v;
-    press($("views"), VIEWS, v === "game" ? "match" : v, go, "view-");
+    for (const k of [...Object.keys(VIEWS), "game"]) { $("v-" + k).hidden = fights() || k !== v; if (k !== "table") $("u-" + k).hidden = !fights() || k !== v; }
+    press($("views"), fights() ? FIGHT : VIEWS, v === "game" ? "match" : v, go, "view-");
     mark();
+    if (fights()) { ufc.draw(v); scrollTo(0, 0); return; }
     if (v === "game") drawMatch();
     if (v === "ask") drawBuilder();
     if (v === "proof") drawCalib();
@@ -571,7 +584,8 @@
     S.mode = m; store.set("footcast-mode", m);
     document.body.className = m;
     press($("mode"), { simple: "Simple", detailed: "Detailed" }, m, setMode, "mode-");
-    if (S.home) { drawMatch(); drawFixtures(); drawTable(); drawProof(); drawCalib(); if (A.comp) drawAnswer(); }
+    if (fights()) ufc.draw(S.view);
+    else if (S.home) { drawMatch(); drawFixtures(); drawTable(); drawProof(); drawCalib(); if (A.comp) drawAnswer(); }
   }
   $("pick").addEventListener("submit", e => { e.preventDefault(); open({ home: $("home").value, away: $("away").value }); });
   $("home").addEventListener("change", e => { if (e.target.value === $("away").value) $("away").value = S.home; S.home = e.target.value; });
@@ -589,26 +603,34 @@
   $("a-what").addEventListener("change", e => { A.not = false; A.what = e.target.value; const r = RANGE[kind()][A.what]; A.n = r ? Math.floor(r[0] + (r[1] - r[0]) * (kind() === "p" ? 0.2 : 0.4)) : 1; drawBuilder(); });
   $("a-n").addEventListener("change", e => { A.not = false; A.n = +e.target.value; drawAnswer(); });
 
-  function route() {
+  async function route() {
     const h = location.hash.slice(1), c = Object.keys(HASH).find(k => h.startsWith(HASH[k])) || "en.1", rest = h.slice(HASH[c].length + 1);
     S.view = "match";
+    if (c === "ufc") {
+      setComp(c);
+      if (rest.startsWith("game-")) { await ufc.load(); if (ufc.pick(rest.slice(5))) return go("game"); }
+      return go(FIGHT[rest] ? rest : "match");
+    }
     if (c !== S.comp || !S.home) setComp(c);
     const g = rest.match(/^game-(.+)-v-(.+)$/), pickClub = x => D.clubs[c].find(k => slug(k) === x);
     if (g && pickClub(g[1]) && pickClub(g[2]) && g[1] !== g[2]) return open({ home: pickClub(g[1]), away: pickClub(g[2]) });
     go(VIEWS[rest] ? rest : VIEWS[h] ? h : "match");
   }
   addEventListener("hashchange", route);
-  await getSheets();
   setMode(S.mode);
   route();
-  setInterval(async () => {
-    if (document.hidden || !(await getSheets())) return;
+  const sheets = async () => {
+    if (document.hidden || fights() || !(await getSheets())) return;
     drawFixtures();
     if (S.view === "game") drawMatch();
     if (S.view === "ask") drawAnswer();
-  }, 120000);
+  };
+  setInterval(sheets, 120000);
+  sheets();
   const scores = async () => {
-    if (document.hidden || !(await getScores())) return;
+    if (document.hidden) return;
+    if (fights()) { if (await ufc.live()) ufc.draw(S.view); return; }
+    if (!(await getScores())) return;
     drawFixtures();
     if (S.view === "game") drawMatch();
   };

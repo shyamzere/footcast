@@ -25,6 +25,14 @@ jobs:
           cache: pip
       - run: pip install --require-hashes -r requirements-dev.txt
       - run: python -m footcast.export
+      - run: python -m footcast.fights
+        continue-on-error: true # if the UFC data is down, football still updates and the last UFC page stays
+      - name: Can a browser still read the live feed?
+        continue-on-error: true
+        run: |
+          for u in soccer/eng.1/scoreboard "soccer/eng.1/summary?event=401879190" mma/ufc/scoreboard; do
+            echo "$u"; curl -s -m 20 -o /dev/null -D - -H "Origin: https://shyamzere.github.io" "https://site.api.espn.com/apis/site/v2/sports/$u" | grep -iE "^HTTP|allow-origin" || true
+          done
       - run: python -m pytest -q
       - name: Save predictions
         env:
@@ -33,7 +41,7 @@ jobs:
           git config http.https://github.com/.extraheader "AUTHORIZATION: basic $(printf 'x-access-token:%s' "$TOKEN" | base64 -w0)"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add data/ledger.json data/evaluation.json data/prices.json site/data.json
+          git add data/ledger.json data/evaluation.json data/prices.json site/data.json data/feed.json site/ufc.json data/ufc_cards.json data/ufc_ledger.json
           git diff --cached --quiet || git commit -m "Update predictions"
           git pull --rebase origin main
           git push origin HEAD:main

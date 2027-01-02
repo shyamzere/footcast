@@ -23,7 +23,7 @@ ALIASES = {
     "betis": "real betis balompie", "bielefeld": "arminia bielefeld", "bordeaux": "girondins bordeaux",
     "brest": "stade brestois", "brighton": "brighton hove albion", "caen": "sm caen", "cardiff": "cardiff city",
     "chievo": "chievo verona", "clermont": "clermont foot", "coventry": "coventry city", "dijon": "dijon fco",
-    "dortmund": "borussia dortmund", "ein frankfurt": "eintracht frankfurt", "espanol": "espanyol barcelona",
+    "dortmund": "borussia dortmund", "ein frankfurt": "eintracht frankfurt", "espanol": "espanyol barcelona", "espanyol": "espanyol barcelona", "lask linz": "lask",
     "greuther furth": "spvgg greuther furth", "guingamp": "ea guingamp", "hamburg": "hamburger",
     "huddersfield": "huddersfield town", "hull": "hull city", "ipswich": "ipswich town",
     "la coruna": "deportivo la coruna", "leeds": "leeds united", "leicester": "leicester city",

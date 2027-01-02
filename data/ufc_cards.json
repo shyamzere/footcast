@@ -1,0 +1,136 @@
+[
+ {
+  "id": "600062421",
+  "name": "UFC Fight Night: Rodriguez vs. Garcia",
+  "start": "2027-01-16T22:00",
+  "place": "Dallas, USA",
+  "bouts": [
+   {
+    "id": "401954298",
+    "a": "Douglas da Lapa",
+    "b": "Jackson McVey",
+    "size": 185,
+    "women": false,
+    "kind": "Middleweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936039",
+    "a": "John Garza",
+    "b": "Toshiomi Kazama",
+    "size": 135,
+    "women": false,
+    "kind": "Bantamweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936041",
+    "a": "Sam Hughes",
+    "b": "Karolina Kowalkiewicz",
+    "size": 115,
+    "women": true,
+    "kind": "Women's Strawweight",
+    "rounds": 3
+   },
+   {
+    "id": "401932035",
+    "a": "Kennedy Nzechukwu",
+    "b": "Elisha Ellison",
+    "size": 265,
+    "women": false,
+    "kind": "Heavyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936036",
+    "a": "Alden Coria",
+    "b": "Michael Aljarouj",
+    "size": 125,
+    "women": false,
+    "kind": "Flyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936034",
+    "a": "Ryan Spann",
+    "b": "Louie Sutherland",
+    "size": 265,
+    "women": false,
+    "kind": "Heavyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936035",
+    "a": "Gilbert Urbina",
+    "b": "Robert Valentin",
+    "size": 185,
+    "women": false,
+    "kind": "Middleweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936040",
+    "a": "Steven Asplund",
+    "b": "Gokhan Saricam",
+    "size": 265,
+    "women": false,
+    "kind": "Heavyweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936038",
+    "a": "Magomed Zaynukov",
+    "b": "Piero Guaylupo",
+    "size": 155,
+    "women": false,
+    "kind": "Lightweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936037",
+    "a": "Diego Ferreira",
+    "b": "MarQuel Mederos",
+    "size": 155,
+    "women": false,
+    "kind": "Lightweight",
+    "rounds": 3
+   },
+   {
+    "id": "401936033",
+    "a": "Geoff Neal",
+    "b": "Chris Curtis",
+    "size": 170,
+    "women": false,
+    "kind": "Welterweight",
+    "rounds": 3
+   },
+   {
+    "id": "401934436",
+    "a": "Chidi Njokuani",
+    "b": "Ignacio Bahamondes",
+    "size": 170,
+    "women": false,
+    "kind": "Welterweight",
+    "rounds": 3
+   },
+   {
+    "id": "401934435",
+    "a": "Daniel Rodriguez",
+    "b": "Roberto Soldić",
+    "size": 170,
+    "women": false,
+    "kind": "Welterweight",
+    "rounds": 3
+   },
+   {
+    "id": "401932014",
+    "a": "Yair Rodriguez",
+    "b": "Steve Garcia",
+    "size": 145,
+    "women": false,
+    "kind": "Featherweight",
+    "rounds": 5
+   }
+  ]
+ }
+]

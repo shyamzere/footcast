@@ -3,6 +3,7 @@
 Sources (all public, no keys needed):
   * openfootball            results and fixtures, nine leagues plus the Champions League
   * datasets/football-datasets   shots and shots on target for the big five leagues, updated daily
+  * xgmind                  expected goals for the big five and the Champions League, a month behind
   * vaastav + olbauday FPL  Premier League expected goals, player data, this season's Champions League
 """
 import csv
@@ -11,6 +12,7 @@ import json
 import re
 import sys
 import time
+import urllib.error
 import urllib.request
 from datetime import date, datetime
 from pathlib import Path
@@ -45,8 +47,15 @@ def get(path: str, live: bool) -> str | None:
         return f.read_text("utf-8") or None
     RAW.mkdir(parents=True, exist_ok=True)
     try:
-        with urllib.request.urlopen(GH + urllib.request.quote(path), timeout=60) as r:
-            body = r.read(MAX_BYTES + 1)
+        for wait in (5, 20, 60, None):
+            try:
+                with urllib.request.urlopen(GH + urllib.request.quote(path), timeout=60) as r:
+                    body = r.read(MAX_BYTES + 1)
+                break
+            except urllib.error.HTTPError as e:
+                if e.code not in (429, 500, 502, 503) or wait is None:
+                    raise
+                time.sleep(wait)
         if len(body) > MAX_BYTES:
             raise ValueError(f"{path} is larger than expected")
         text = body.decode("utf-8", "replace")
@@ -180,6 +189,29 @@ def _fpl_xg(now):
     return pd.DataFrame(out, columns=["comp", "season", "home", "away", "hxg", "axg"])
 
 
+OPEN_XG = {("England", "Premier League"): "en.1", ("Spain", "La Liga"): "es.1", ("Germany", "Bundesliga"): "de.1", ("Italy", "Serie A"): "it.1",
+           ("France", "Ligue 1"): "fr.1", ("World", "UEFA Champions League"): "cl"}
+
+
+def _open_xg():
+    """Expected goals for the big five leagues and the Champions League since 2022. Free to use (CC BY 4.0), published 30 days late."""
+    try:
+        text = get("ddzyx/xgmind-football-xg-dataset/main/data/european_football_xg_matches.csv", True)
+    except OSError as e:
+        print(f"Open expected goals not available: {e}", file=sys.stderr)
+        text = None
+    out = []
+    for r in csv.DictReader(io.StringIO(text or "")):
+        c = OPEN_XG.get((r.get("country"), r.get("league")))
+        try:
+            d, h, a = date.fromisoformat(r["match_date"][:10]), float(r["xg_home"]), float(r["xg_away"])
+        except (KeyError, TypeError, ValueError):
+            continue
+        if c and 0 <= h < 10 and 0 <= a < 10:
+            out.append((c, current_season(d), club(r["home_team"]), club(r["away_team"]), h, a))
+    return pd.DataFrame(out, columns=["comp", "season", "home", "away", "hxg", "axg"])
+
+
 TEAM_STATS = {"corners": ("HC", "AC"), "yellows": ("HY", "AY"), "reds": ("HR", "AR"), "shots": ("HS", "AS"),
               "sot": ("HST", "AST"), "fouls": ("HF", "AF")}
 
@@ -222,7 +254,9 @@ def load(today=None):
         done = done[(done.comp != "cl") | (done.date < f"{now + 1}-02-01")]
         m = pd.concat([m, done[["date", *key, "hg", "ag"]]]).drop_duplicates(key, keep="first")
         xg = pd.concat([fpl, done[[*key, "hxg", "axg"]]])
+    xg = pd.concat([xg[xg.hxg.notna()].assign(late=False), _open_xg().assign(late=True)])  # our first two sources are fresher, so they win
     m = m.merge(xg.drop_duplicates(key), on=key, how="left")
+    m["late"] = m.late.eq(True)  # this xG only came out a month after the match, so tests must not see it sooner
     m["date"] = pd.to_datetime(m.date)
     m[["hg", "ag"]] = m[["hg", "ag"]].astype(int)
     m = m[m.date <= pd.Timestamp(today)].sort_values(["date", "comp", "home"]).reset_index(drop=True)

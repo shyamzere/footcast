@@ -72,7 +72,9 @@ def rates_row(fits, comp, h, a, neutral=False):
 
 def history_rows(m):
     # shot values are learned on the oldest seasons only, so later tests stay honest
-    qh, qa = chance_quality(m, learn_before="2020-08-01")
+    # form is about the last few weeks, when the open xG isn't out yet, so it goes without
+    fresh = m.assign(hxg=m.hxg.mask(m.late), axg=m.axg.mask(m.late)) if "late" in m else m
+    qh, qa = chance_quality(fresh, learn_before="2020-08-01")
     qh, qa = qh.fillna(m.hg.astype(float)), qa.fillna(m.ag.astype(float))
     H, out = History(), {}
     for r, x, z in zip(m.itertuples(), qh, qa):
