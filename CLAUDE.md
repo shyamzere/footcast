@@ -27,6 +27,7 @@ Football and UFC predictor. Python trains the model and writes `site/data.json`;
 - The app opens on the list of matches; one match is one page. Simple mode there shows the verdict, three reasons and the key numbers, nothing more.
 - Live chances (`footcast/live.py`, copied in `site/math.js`) never touch the ledger or the Accuracy page: those are for predictions made before kick-off. If the live feed fails, the page must fall back to the earlier prediction.
 - Shirts are plain colours. Do not add club badges.
+- Anything the reader taps to open another page goes through `visit()` in `site/app.js`, so Back returns to the same page, scroll position and choices. Never call `go()` straight from a tap.
 - Light and dark follow the device until someone taps the switch. `site/theme.js` runs before the page draws, so keep it tiny. Check every screen in both.
 - Simple mode shows two accuracy numbers only: result right, exact score right. Keep it that way.
 

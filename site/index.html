@@ -23,6 +23,8 @@
 <div class="wrap"><nav id="tabs" class="seg wide" aria-label="Competition"></nav></div>
 </div>
 
+<div id="backbar" hidden><div class="wrap"><button type="button" id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4.500 7.500 12l7.500 7.500"/></svg>Back</button></div></div>
+
 <main id="v-match" class="wrap">
   <h2 id="listhead">Next matches</h2>
   <p class="note">Our predicted score, and how likely that team is to win. Once a match kicks off, this shows the live score and chances. Tap a match to see why.</p>
@@ -42,7 +44,6 @@
     <svg viewBox="0 0 1200 420" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <g fill="none" stroke-width="3"><path d="M600 0v420M0 60h150v300H0M1200 60h-150v300h150M150 160a70 70 0 0 1 0 100M1050 160a70 70 0 0 0 0 100"/><circle cx="600" cy="210" r="110"/></g>
     </svg>
-    <div class="wrap back"><button type="button" id="back">All matches</button></div>
     <div class="wrap" id="hero" aria-live="polite"></div>
   </section>
   <div class="wrap">
@@ -110,7 +111,7 @@
 </main>
 
 <main id="u-game" hidden>
-  <section class="pitch cage"><div class="wrap back"><button type="button" id="fback">All fights</button></div><div class="wrap" id="fhero"></div></section>
+  <section class="pitch cage"><div class="wrap" id="fhero"></div></section>
   <div class="wrap" id="fbody"></div>
 </main>
 

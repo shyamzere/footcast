@@ -389,7 +389,7 @@
       const k = t.toLocaleDateString([], { weekday: "long", day: "numeric", month: "long" });
       days.set(k, [...(days.get(k) || []), f]);
     }
-    $("days").replaceChildren(...(list.length ? [...days].flatMap(([k, l]) => [el("h3", { class: "day" }, k), el("div", { class: "list" }, l.map(f => matchRow(f, () => open(f))))]) : [el("p", {}, "No coming matches in the data right now.")]));
+    $("days").replaceChildren(...(list.length ? [...days].flatMap(([k, l]) => [el("h3", { class: "day" }, k), el("div", { class: "list" }, l.map(f => matchRow(f, () => visit(() => open(f)))))]) : [el("p", {}, "No coming matches in the data right now.")]));
     $("more").hidden = S.shown >= list.length;
   }
   function drawPick() {
@@ -554,14 +554,47 @@
 
   /* ---------- moving around ---------- */
   const slug = c => c.replace(/[^a-z0-9]+/g, "-");
-  const hash = h => { try { history.replaceState(null, "", "#" + h); } catch { /* not allowed in some embeds */ } };
+  /* Every page opened adds a step, holding where the reader was: how far down, how many matches were showing, what was typed.
+     The Back button and the phone's own back gesture both return to exactly that. */
+  let depth = (history.state && history.state.d) || 0, step = false, blocked = false, here = "";
+  const trail = [];  // only used where the browser doesn't let the page add steps, as in some embeds
+  const spot = () => ({ d: depth, y: scrollY, shown: S.shown, out: [...S.out], sheet: [...S.sheet], a: { ...A }, q: $("q").value, help: $("askhelp").textContent, open: ["build", "newsbox", "anytwo"].filter(k => $(k).open), ufc: ufc.spot() });
+  const keep = () => { try { history.replaceState(spot(), ""); } catch { blocked = true; } };
+  const visit = fn => {
+    keep();
+    const was = { h: here, s: spot() };
+    step = true;
+    fn();
+    if (step === "done" && blocked) trail.push(was);
+    step = false;
+  };
+  const hash = h => {
+    const fresh = step === true && h !== here;
+    here = h;
+    if (fresh) { depth++; step = "done"; }
+    try { history[fresh && !blocked ? "pushState" : "replaceState"](fresh ? { d: depth } : { ...history.state, d: depth }, "", "#" + h); } catch { blocked = true; }
+    $("backbar").hidden = !depth && S.view !== "game";
+  };
+  async function restore(h, s) {
+    depth = s.d || 0;
+    ufc.put(s.ufc);
+    await route(h);
+    if (s.a && !fights()) {
+      S.shown = s.shown; drawFixtures();
+      Object.assign(A, s.a); $("q").value = s.q; $("askhelp").textContent = s.help; for (const k of ["build", "newsbox", "anytwo"]) $(k).open = s.open.includes(k);
+      for (const k of ["out", "sheet"]) { S[k].clear(); s[k].forEach(x => S[k].add(x)); }
+      if (S.view === "game") drawMatch();
+      if (S.view === "ask") drawBuilder();
+    }
+    scrollTo(0, s.y || 0);
+  }
   const mark = () => hash(HASH[S.comp] + (S.view === "match" ? "" : S.view === "game" && fights() ? `-game-${ufc.slug()}` : S.view === "game" ? `-game-${slug(S.home)}-v-${slug(S.away)}` : "-" + S.view));
-  const ufc = Ufc({ $, el, fill, pct, bar, line, table, fold, S, go: v => go(v) });
+  const ufc = Ufc({ $, el, fill, pct, bar, line, table, fold, S, go: v => go(v), visit: f => visit(f) });
   const fights = () => S.comp === "ufc";
   function setComp(c, asking) {
     S.comp = c; S.shown = 10; S.out.clear(); S.sheet.clear();
     document.body.dataset.comp = HASH[c]; paint();
-    press($("tabs"), { ...D.comps, ufc: "UFC" }, c, k => { setComp(k); go(S.view); }, "tab-");
+    press($("tabs"), { ...D.comps, ufc: "UFC" }, c, k => visit(() => { setComp(k); go(S.view); }), "tab-");
     if (c === "ufc") { if (S.view === "game" || S.view === "table") S.view = "match"; return; }
     const f = upcoming(c)[0];
     [S.home, S.away] = f ? [f.home, f.away] : D.clubs[c];
@@ -572,9 +605,9 @@
   function go(v) {
     S.view = v;
     for (const k of [...Object.keys(VIEWS), "game"]) { $("v-" + k).hidden = fights() || k !== v; if (k !== "table") $("u-" + k).hidden = !fights() || k !== v; }
-    press($("views"), fights() ? FIGHT : VIEWS, v === "game" ? "match" : v, go, "view-");
+    press($("views"), fights() ? FIGHT : VIEWS, v === "game" ? "match" : v, k => visit(() => go(k)), "view-");
     mark();
-    if (fights()) { ufc.draw(v); scrollTo(0, 0); return; }
+    if (fights()) { const drawn = ufc.draw(v); scrollTo(0, 0); return drawn; }
     if (v === "game") drawMatch();
     if (v === "ask") drawBuilder();
     if (v === "proof") drawCalib();
@@ -587,11 +620,15 @@
     if (fights()) ufc.draw(S.view);
     else if (S.home) { drawMatch(); drawFixtures(); drawTable(); drawProof(); drawCalib(); if (A.comp) drawAnswer(); }
   }
-  $("pick").addEventListener("submit", e => { e.preventDefault(); open({ home: $("home").value, away: $("away").value }); });
+  $("pick").addEventListener("submit", e => { e.preventDefault(); visit(() => open({ home: $("home").value, away: $("away").value })); });
   $("home").addEventListener("change", e => { if (e.target.value === $("away").value) $("away").value = S.home; S.home = e.target.value; });
   $("away").addEventListener("change", e => { if (e.target.value === $("home").value) $("home").value = S.away; S.away = e.target.value; });
-  $("back").addEventListener("click", () => go("match"));
-  $("askthis").addEventListener("click", () => { Object.assign(A, { comp: S.comp, home: S.home, away: S.away, who: "match", what: "goals", n: 3, not: false }); go("ask"); $("build").open = true; });
+  $("back").addEventListener("click", () => {
+    if (!depth) return visit(() => go("match"));  // came straight to this page from a link
+    if (blocked) { const t = trail.pop(); return t ? restore(t.h, t.s) : go("match"); }
+    history.back();
+  });
+  $("askthis").addEventListener("click", () => visit(() => { Object.assign(A, { comp: S.comp, home: S.home, away: S.away, who: "match", what: "goals", n: 3, not: false }); go("ask"); $("build").open = true; }));
   $("sheet").addEventListener("submit", e => { e.preventDefault(); if ($("paste").value.trim()) readSheet($("paste").value); });
   $("markout").addEventListener("click", () => { S.sheet.clear(); for (const t of [S.home, S.away]) for (const p of D.news.clubs[t] || []) if (p[2] >= 0.5) S.out.add(`${t}|${p[0]}`); drawMatch(); });
   $("clearout").addEventListener("click", () => { S.out.clear(); S.sheet.clear(); $("sheetsay").textContent = ""; drawMatch(); });
@@ -603,8 +640,8 @@
   $("a-what").addEventListener("change", e => { A.not = false; A.what = e.target.value; const r = RANGE[kind()][A.what]; A.n = r ? Math.floor(r[0] + (r[1] - r[0]) * (kind() === "p" ? 0.2 : 0.4)) : 1; drawBuilder(); });
   $("a-n").addEventListener("change", e => { A.not = false; A.n = +e.target.value; drawAnswer(); });
 
-  async function route() {
-    const h = location.hash.slice(1), c = Object.keys(HASH).find(k => h.startsWith(HASH[k])) || "en.1", rest = h.slice(HASH[c].length + 1);
+  async function route(h = location.hash.slice(1)) {
+    const c = Object.keys(HASH).find(k => h.startsWith(HASH[k])) || "en.1", rest = h.slice(HASH[c].length + 1);
     S.view = "match";
     if (c === "ufc") {
       setComp(c);
@@ -616,9 +653,12 @@
     if (g && pickClub(g[1]) && pickClub(g[2]) && g[1] !== g[2]) return open({ home: pickClub(g[1]), away: pickClub(g[2]) });
     go(VIEWS[rest] ? rest : VIEWS[h] ? h : "match");
   }
-  addEventListener("hashchange", route);
+  addEventListener("popstate", e => restore(location.hash.slice(1), e.state || {}));
+  addEventListener("pagehide", keep);
+  try { history.scrollRestoration = "manual"; } catch { /* not allowed in some embeds */ }
+  const first = history.state;
   setMode(S.mode);
-  route();
+  first ? restore(location.hash.slice(1), first) : route();
   const sheets = async () => {
     if (document.hidden || fights() || !(await getSheets())) return;
     drawFixtures();

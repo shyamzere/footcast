@@ -33,7 +33,7 @@ const UfcSums = (() => {
 const Ufc = h => {
   const { $, el, fill, pct, bar, line, table, fold, S } = h, HOW = ["knockout", "submission", "decision"];
   let D = null, failed = false;
-  const V = { bout: null, event: null, a: "", b: "" };
+  const V = { bout: null, event: null, a: "", b: "", folds: new Set() };
   const fact = (f, k) => f[D.facts.indexOf(k)];
   const day = (t, o) => new Date(t + ":00Z").toLocaleString([], o);
   const last = n => { const w = n.split(" "); return w.length > 1 && /^(jr|sr|ii|iii)\.?$/i.test(w[w.length - 1]) ? w.slice(-2).join(" ") : w.slice(1).join(" ") || n; };
@@ -94,10 +94,10 @@ const Ufc = h => {
     const list = D.events.filter(e => since(e) < 30);
     fill($("cards"), list.length ? list.map((e, i) => {
       const body = el("div", { class: "list" }, e.bouts.map(b => row(b, () => open(e, b)))), sub = `${day(e.start, { weekday: "long", day: "numeric", month: "long", hour: "numeric", minute: "2-digit" })}${e.place ? `, ${e.place}` : ""}`;
-      return i ? el("details", { class: "fold" }, el("summary", {}, e.name, el("small", {}, day(e.start, { day: "numeric", month: "short" }))), el("p", { class: "note" }, sub), body) : el("section", { class: "first" }, el("h3", { class: "day" }, e.name), el("p", { class: "note gap1" }, `First fight ${sub}`), body);
+      return i ? el("details", { class: "fold", ...(V.folds.has(e.id) ? { open: "" } : {}), ontoggle: x => V.folds[x.target.open ? "add" : "delete"](e.id) }, el("summary", {}, e.name, el("small", {}, day(e.start, { day: "numeric", month: "short" }))), el("p", { class: "note" }, sub), body) : el("section", { class: "first" }, el("h3", { class: "day" }, e.name), el("p", { class: "note gap1" }, `First fight ${sub}`), body);
     }) : el("p", {}, "No fight cards are out yet. They usually appear a few weeks ahead."));
   }
-  function open(e, b) { V.event = e; V.bout = b; h.go("game"); }
+  const open = (e, b) => h.visit(() => { V.event = e; V.bout = b; h.go("game"); });
 
   /* why: the facts that pull hardest towards each fighter, each put in words that the numbers back up */
   function reasons(A, B) {
@@ -206,6 +206,5 @@ const Ufc = h => {
     $("stamp").textContent = `Updated ${new Date(D.updated).toLocaleString([], { dateStyle: "medium", timeStyle: "short" })}. Learned from ${D.fights.toLocaleString()} UFC fights. Results up to ${new Date(D.data_to + "T12:00:00").toLocaleDateString([], { day: "numeric", month: "long" })}.`;
   }
   $("fform").addEventListener("submit", e => { e.preventDefault(); compare(); });
-  $("fback").addEventListener("click", () => h.go("match"));
-  return { draw, live, load, slug: () => V.bout ? slug(V.bout) : "", pick: s => { const z = D && bouts().find(x => slug(x[1]) === s); if (z) [V.event, V.bout] = z; return !!z; } };
+  return { draw, live, load, spot: () => ({ a: V.a, b: V.b, folds: [...V.folds] }), put: s => { if (s) Object.assign(V, { a: s.a, b: s.b, folds: new Set(s.folds) }); }, slug: () => V.bout ? slug(V.bout) : "", pick: s => { const z = D && bouts().find(x => slug(x[1]) === s); if (z) [V.event, V.bout] = z; return !!z; } };
 };
